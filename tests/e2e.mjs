@@ -1,7 +1,7 @@
 // Loads the real extension in a throwaway Chrome and runs it on stand-in pages. No request leaves the computer.
 // Run: node tests/e2e.mjs [scenario ...]      CHROME=<path> to use another Chrome.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,6 +103,7 @@ const SCENARIOS = {
   audio: { path: 'quiz/x', page: AUDIO, choice: { service: 'gemini' }, sites: { gemini: ['ok', TWO] }, sentBy: ['gemini'], status: /All 2 filled in/ },
   audioclaude: { path: 'quiz/x', page: AUDIO, choice: { service: 'claude' }, sites: { claude: ['ok', TWO] }, sentBy: ['claude'], status: /1 filled in, 1 needs you/, notes: /Gemini can listen/ },
   graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 of 3 parts done/ },
+  update: { choice: { service: 'gemini' }, sites: {}, picked: START, sentBy: [], status: /4 questions/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
 };
 
@@ -170,7 +171,14 @@ async function run(name) {
     await cdp('Fetch.enable', { patterns: [{ urlPattern: 'http*' }] });
     await cdp('Target.setDiscoverTargets', { discover: true });
     await cdp('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-    const { id: ext } = await cdp('Extensions.loadUnpacked', { path: ROOT });
+    if (name === 'update') { // without developer mode the browser switches an unpacked extension off when it reloads
+      const page = await until(async () => { const t = (await cdp('Target.createTarget', { url: 'chrome://extensions/' })).targetId; await sleep(1500); return find(x => x.targetId === t); }, 10000, 'extensions page');
+      await evaluate(page, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })');
+    }
+    // The update test changes files, so it works on a copy.
+    const folder = name === 'update' ? join(dir, 'copy') : ROOT;
+    if (name === 'update') for (const f of ['manifest.json', 'icons', ...'background settings extract panel content ai_bridge popup options'.split(' ').map(n => n + '.js'), 'popup.html', 'options.html', 'ui.css', 'page.css']) cpSync(join(ROOT, f), join(folder, f), { recursive: true });
+    const { id: ext } = await cdp('Extensions.loadUnpacked', { path: folder });
     const open = url => cdp('Target.createTarget', { url });
     const attached = targetId => until(() => find(t => t.targetId === targetId), 10000, 'page session');
 
@@ -203,18 +211,24 @@ async function run(name) {
       const tab = await attached((await open('https://www.coursera.org/learn/demo/peer/abc/report/instructions')).targetId);
       await until(state(tab, ['instructions']), 15000, 'instructions');
     }
+    if (name === 'update') {
+      const edit = (f, a, b) => writeFileSync(join(folder, f), readFileSync(join(folder, f), 'utf8').replace(a, b));
+      edit('manifest.json', /"version": "[^"]+"/, '"version": "99.0.0"');
+      edit('content.js', "label: 'Suggest answers'", "label: 'From the new copy'");
+    }
     const quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.queue || s.graded ? 'home/assignments' : s.path || 'quiz/x'}`)).targetId);
     const button = s.queue || s.graded ? 'all' : 'answer';
     if (button !== 'all') await until(state(quiz, ['ready']), 15000, 'panel');
     await until(has(quiz, button), 15000, 'panel button');
+    if (name === 'update') await until(() => evaluate(quiz, `${inPanel}.getElementById('answer').textContent==='From the new copy'`).catch(() => false), 20000, 'the new copy to run');
     if (['good', 'assignment'].includes(name)) await shot(quiz, 'ready');
     if (name === 'assignment') await evaluate(quiz, `(()=>{const n=${inPanel}.getElementById('notes');n.value='The door has a bell';n.dispatchEvent(new Event('input'))})()`);
-    await press(quiz, button);
+    if (name !== 'update') await press(quiz, button);
 
     // An answer that belongs to another task arrives first and must be ignored.
     await sleep(2500);
     const stale = GOOD.replace('"q":1,"a":["A"]', '"q":1,"a":["B"]');
-    await evaluate(popup, `chrome.tabs.query({}).then(ts=>Promise.all(ts.map(t=>chrome.tabs.sendMessage(t.id,{type:'AI_RESULT',taskId:'older-quiz',text:${JSON.stringify(stale)}}).catch(()=>0))))`);
+    if (name !== 'update') await evaluate(popup, `chrome.tabs.query({}).then(ts=>Promise.all(ts.map(t=>chrome.tabs.sendMessage(t.id,{type:'AI_RESULT',taskId:'older-quiz',text:${JSON.stringify(stale)}}).catch(()=>0))))`);
 
     if (s.graded) {
       const at = path => () => evaluate(quiz, `location.pathname===${JSON.stringify(path)}`).catch(() => false);
@@ -240,7 +254,7 @@ async function run(name) {
       await until(state(quiz, ['done']), 40000, 'second quiz');
     } else {
       if (name === 'good') await shot(quiz, 'busy');
-      await until(state(quiz, ['done', 'failed']), 90000, 'finish');
+      await until(state(quiz, name === 'update' ? ['ready'] : ['done', 'failed']), 90000, 'finish');
     }
     status = await evaluate(quiz, `${inPanel}.querySelector('[role=status]').innerText.replace(/\\n/g,' ')`);
     await shot(quiz, 'quiz');

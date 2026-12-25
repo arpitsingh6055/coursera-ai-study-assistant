@@ -589,8 +589,16 @@
 
   // Coursera changes pages without reloading, so the address is watched.
   let seen = '';
+  let updating = false;
+  chrome.runtime.sendMessage({ type: 'CHECK_VERSION' }).then(r => {
+    // One page reload per version, so a folder that will not load cannot make the page reload for ever.
+    if (!r?.updating || sessionStorage.getItem('csaUpdate') === r.updating) return;
+    updating = true;
+    sessionStorage.setItem('csaUpdate', r.updating);
+    setTimeout(() => location.reload(), 2500);
+  }).catch(() => undefined);
   setInterval(() => {
-    if (run) return;
+    if (run || updating) return;
     if (location.href === seen) return pageKind() === 'review' ? showReview() : undefined;
     seen = location.href;
     reviewSeen = '';
