@@ -190,7 +190,7 @@
     <div class="reveal">
       <h2>Ready in <em>four steps.</em></h2>
       <p class="lead">It isn’t in the Chrome Web Store, so you load it from a folder. Chrome shows a developer mode notice. That is expected.</p>
-      <p class="known"><b>Known problem in 8.1.0.</b> In a live test with Gemini, the quiz was sent but the answer was not picked up from the background tab. A fix is being worked on.</p>
+      <p class="known"><b>Known problem.</b> In live tests of 8.1.0, Claude and Gemini both filled in a practice quiz, but Gemini’s answer was sometimes missed. Version 8.1.1 has a fix that has not been tried live yet. Choosing a backup AI helps.</p>
       <div class="cta">
         <a class="btn mark" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip"><svg><use href="#i-down"/></svg>Download from GitHub</a>
         <a class="btn line" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev">View the code</a>
@@ -213,7 +213,7 @@
       <details><summary>Are the answers right?</summary><p>Not always. They come from ChatGPT, Claude or Gemini, and all three make mistakes. Treat a suggestion as something to argue with.</p></details>
       <details><summary>Do I need a paid AI plan?</summary><p>The extension doesn’t ask for one. It uses whatever your account offers for new chats, including that account’s limits on messages and files.</p></details>
       <details><summary>Why does a new tab open?</summary><p>The extension works through the normal website of the AI you chose, where you are already signed in. It opens a fresh tab so your own chats are left alone.</p></details>
-      <details><summary>Will it always work?</summary><p>No promise. It depends on how Coursera and the three AI sites build their pages, so a redesign can break it. Its automated tests run the full steps on stand-in pages, not on the live sites, and a live test with Gemini found a problem with picking up the answer.</p></details>
+      <details><summary>Will it always work?</summary><p>No promise. It depends on how Coursera and the three AI sites build their pages, so a redesign can break it. Its automated tests run the full steps on stand-in pages, not on the live sites, and ChatGPT has not been tested live yet. When an answer is missed, a backup AI can step in if you chose one.</p></details>
       <details><summary>What if a video has no captions?</summary><p>It can’t be sent, so that question gets a warning. Audio without captions, up to 5 MB, can go to Gemini.</p></details>
     </div>
   </div>
