@@ -9,6 +9,7 @@ QuizSettings.controls(document.getElementById('choice'), true);
   const text = {
     quiz: 'A quiz is open. The panel on the page suggests answers.',
     assignment: 'An assignment is open. The panel on the page writes a draft.',
+    review: 'A classmate’s work is open. The panel lists what is left to judge.',
     course: 'Open a quiz or assignment in this course.',
     none: 'Open a quiz or assignment in one of your courses.',
   };
