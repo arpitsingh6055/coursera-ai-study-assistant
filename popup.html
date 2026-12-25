@@ -2,89 +2,42 @@
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quiz AI — Coursera Solver</title>
-  <link rel="stylesheet" href="popup.css" />
-  <style>
-  </style>
+  <title>Coursera AI Study Assistant</title>
+  <link rel="stylesheet" href="popup.css">
 </head>
 
-<body>
-  <div class="container">
-
-    <!-- ── Header ──────────────────────────────────────────── -->
-    <div class="header">
-      <div class="logo">
-        <div class="logo-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2.2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path
-              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-            <line x1="12" y1="22.08" x2="12" y2="12" />
-          </svg>
-        </div>
-        <div class="logo-text">
-          <span class="logo-title">Quiz AI Solver</span>
-          <span class="logo-sub"><span class="status-dot active" id="status-dot"></span> <span
-              id="status-text">Ready</span></span>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Actions ──────────────────────────────────────────── -->
-    <div class="section">
-      <div class="label"><span>Actions (Runs on Active Tab)</span></div>
-
-      <!-- Primary: Full pipeline -->
-      <button class="btn-auto" id="auto-solve-btn">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-        </svg>
-        Auto-Solve All Tasks
-      </button>
-
-      <!-- Secondary: Just this quiz -->
-      <button class="btn-primary" id="solve-all-btn">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <polyline points="12 6 12 12 16 14" />
-        </svg>
-        Solve Current Page
-      </button>
-    </div>
-
-    <!-- ── Feature Pills (emoji — never overflow) ─────────── -->
-    <div class="capability-strip">
-      <div class="cap-item">
-        <span class="cap-dot">⚡</span>
-        <span>Instant AI</span>
-      </div>
-      <div class="cap-divider"></div>
-      <div class="cap-item">
-        <span class="cap-dot">🔓</span>
-        <span>Free</span>
-      </div>
-      <div class="cap-divider"></div>
-      <div class="cap-item">
-        <span class="cap-dot">✓</span>
-        <span>Auto-submits</span>
-      </div>
-    </div>
-
-    <!-- ── Footer ───────────────────────────────────────────── -->
-    <div class="footer">
-      <div class="footer-author">
-        <span>Made by</span>
-        <a href="https://aburahatsabir.vercel.app/" target="_blank" class="author-link">Abu Rahat Sabir</a>
-      </div>
-      <span class="footer-version">v6.1.1 WEB-UI</span>
-    </div>
-
-  </div>
+<body class="popup">
+  <main>
+    <h1>Coursera AI Study Assistant</h1>
+    <section>
+      <label class="field" for="ai-service"><span>AI to ask</span>
+        <select id="ai-service">
+          <option value="chatgpt">ChatGPT</option>
+          <option value="claude">Claude</option>
+          <option value="gemini">Gemini</option>
+        </select>
+      </label>
+      <label class="field" for="ai-backup"><span>If it fails, ask</span>
+        <select id="ai-backup">
+          <option value="none">Nobody</option>
+          <option value="chatgpt">ChatGPT</option>
+          <option value="claude">Claude</option>
+          <option value="gemini">Gemini</option>
+        </select>
+      </label>
+      <label class="check" for="ai-thinking"><input type="checkbox" id="ai-thinking"><span>Use its thinking mode when offered (slower)</span></label>
+      <p class="note">The exact model is the one your account uses for new chats on that site.</p>
+    </section>
+    <section>
+      <button type="button" class="main" id="solve-all-btn">Answer this quiz</button>
+      <button type="button" id="auto-solve-btn">Go through all quizzes</button>
+      <p class="note" id="message" role="status">You check the answers and submit. The extension never submits for you.</p>
+    </section>
+    <footer>Based on Coursera Quiz AI Solver by <a href="https://github.com/aburahatsabir/coursera-quiz-ai-solver" target="_blank" rel="noopener">Abu Rahat Sabir</a></footer>
+  </main>
+  <script src="settings.js"></script>
   <script src="popup.js"></script>
 </body>
 

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Coursera Quiz AI Solver",
-  "version": "6.1.1",
-  "description": "Automated quiz solver for Coursera with peer assignment support. Supports ChatGPT and Claude AI endpoints across tabs.",
+  "name": "Coursera AI Study Assistant",
+  "version": "7.0.0",
+  "description": "Reads Coursera quiz questions, asks ChatGPT, Claude or Gemini in your own browser tab, and shows suggested answers for you to review.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -14,11 +14,10 @@
       "16": "icons/icon16.png",
       "48": "icons/icon48.png"
     },
-    "default_title": "Coursera Quiz AI Solver"
+    "default_title": "Coursera AI Study Assistant"
   },
   "background": {
-    "service_worker": "background.js",
-    "type": "module"
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
@@ -26,40 +25,34 @@
         "https://*.coursera.org/*"
       ],
       "js": [
+        "settings.js",
+        "extract.js",
         "content.js"
       ],
       "run_at": "document_idle"
     },
     {
       "matches": [
-        "https://claude.ai/*"
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
       ],
       "js": [
-        "claude_bridge.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://chatgpt.com/*"
-      ],
-      "js": [
-        "chatgpt_bridge.js"
+        "ai_bridge.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "permissions": [
-    "activeTab",
-    "storage",
-    "scripting",
-    "tabs",
-    "clipboardWrite"
+    "storage"
   ],
   "host_permissions": [
-    "<all_urls>",
     "https://*.coursera.org/*",
-    "https://chatgpt.com/*",
-    "https://claude.ai/*"
-  ]
+    "https://*.cloudfront.net/*",
+    "https://*.amazonaws.com/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
 }
