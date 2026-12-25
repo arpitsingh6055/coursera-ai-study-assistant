@@ -1,663 +1,341 @@
-// content.js — v6 (Quiz + Peer Review Automation)
-// State machine that persists across page navigations via chrome.storage.local
-// ONE button → navigate assignments → solve each quiz → submit → next → done
+// content.js — reads the quiz, asks the chosen AI, fills in its suggestions, then stops.
+// It never ticks the honor pledge and never submits: the person checks the answers and submits.
 
 (function () {
   'use strict';
 
-  // ─── State key stored in chrome.storage.local ──────────────────────────────
-  // {
-  //   active: true,
-  //   phase: 'collect' | 'quiz' | 'peer_review_queue' | 'peer_review',
-  //   courseSlug: string,
-  //   quizUrls: string[],
-  //   currentIndex: number,
-  // }
-  // IMPORTANT: 'quiz' is ONLY used for actual quiz/assignment-submission pages.
-  //            'peer_review_queue' is used when iterating through peer reviews
-  //            in the master queue. This separation prevents autoSolveAndSubmit
-  //            from being dispatched on peer review pages (BUG-01).
+  // State that survives page changes: { phase: 'collect' | 'fill' | 'review', courseSlug, quizUrls: string[], currentIndex }
   const STATE_KEY = 'cqsAutoState';
 
-  // ─── Detect page context ───────────────────────────────────────────────────
   const href = location.href;
   const isAssignmentsPage = /\/home\/(assignments|grades)/.test(href);
   const isQuizPage = /\/(assignment-submission|quiz|exam)(\/|\b)/.test(href);
-  const isAssignmentSubmitPage = /\/peer\/[^\/]+\/[^\/]+\/submit/.test(href);
-  const isPeerReviewPage = /\/peer\/[^\/]+\/[^\/]+\/(give-feedback|review-next)/.test(href);
-  const isPeerOverviewPage = /\/peer\/[^\/]+\/[^\/]+/.test(href) &&
-    !href.includes('/submit') &&
-    !href.includes('/give-feedback') &&
-    !href.includes('/review-next');
-  const courseSlugMatch = href.match(/coursera\.org\/learn\/([^/?#]+)/);
-  const courseSlug = courseSlugMatch?.[1] || '';
+  const courseSlug = href.match(/coursera\.org\/learn\/([^/?#]+)/)?.[1] || '';
 
-  // ─── Answered cache ────────────────────────────────────────────────────────
-  const answered = new Map();
+  let running = false;
+  let stopped = false;
+  let activeTask = null; // { taskId, onMessage, stop }
 
   // ════════════════════════════════════════════════════════════════════════════
-  //  INIT — decide what to do based on page + state
+  //  INIT
   // ════════════════════════════════════════════════════════════════════════════
   async function init() {
     injectStyles();
-
     const state = await getState();
 
-    if (isAssignmentsPage && state?.active && state?.phase === 'collect') {
-      buildToolbar('Looking for pending peer assignments...', false);
-      await delay(1500);
-      await collectAndStartQuizzes(state);
-      return;
-    }
-
-    if (isAssignmentsPage && state?.active && state?.phase === 'collect_quizzes') {
-      buildToolbar('Looking for pending quizzes...', false);
+    if (state?.phase === 'collect' && isAssignmentsPage) {
+      showToolbar('Looking for quizzes you have not finished...', ['stop']);
       await delay(1500);
       await collectQuizzes(state);
       return;
     }
-
-    // ── Phase-based routing (strict — each phase maps to exactly one handler) ──
-    // 'quiz'               → autoSolveAndSubmit  (quiz / assignment-submission pages only)
-    // 'peer_review_queue'  → autoSolvePeerReview (peer review pages in master queue)
-    // 'peer_review'        → autoSolvePeerReview (standalone manual trigger)
-
-    if (isQuizPage && state?.active && state?.phase === 'quiz') {
-      buildToolbar(`Solving quiz ${state.currentIndex + 1} of ${state.quizUrls.length} — please wait...`, false);
+    if (state?.phase === 'fill' && isQuizPage) {
       await delay(2000);
-      await autoSolveAndSubmit(state);
+      await runQuiz(state);
       return;
     }
-
-    const isPeerReviewActive = state?.active &&
-      (state?.phase === 'peer_review' || state?.phase === 'peer_review_queue');
-    if (isPeerReviewPage && isPeerReviewActive) {
-      const label = state.phase === 'peer_review_queue'
-        ? `Reviewing peers (${state.currentIndex + 1}/${state.quizUrls?.length ?? '?'})...`
-        : `Reviewing peers...`;
-      buildToolbar(label, false);
-      await delay(2000);
-      await autoSolvePeerReview(state);
+    if (state?.phase === 'review') {
+      showReview(state, 'Check the answers and submit the quiz yourself.');
       return;
     }
-
-    // Default: show the main toolbar on any Coursera page
-    if (isPeerReviewPage && (!state || !state.active)) {
-      buildToolbar('Click below to auto-grade this peer', true, 'peer_review');
-      return;
-    }
-    if (isQuizPage && (!state || !state.active)) {
-      buildToolbar('Click below to auto-solve this quiz', true, 'quiz_single');
-      return;
-    }
-
-    buildToolbar('Click below to auto-solve peer assignments', true, 'collect');
+    showIdle();
   }
 
   // ════════════════════════════════════════════════════════════════════════════
   //  TOOLBAR
   // ════════════════════════════════════════════════════════════════════════════
-  function buildToolbar(statusMsg, showStart, targetPhase = 'quiz') {
-    if (document.getElementById('cqs-toolbar')) return;
-    const t = document.createElement('div');
-    t.id = 'cqs-toolbar';
+  const BUTTONS = {
+    page: { id: 'cqs-start-btn', text: 'Answer this quiz', run: () => runQuiz(null) },
+    all: { id: 'cqs-quiz-btn', text: 'Go through all quizzes', run: startQueue },
+    next: { id: 'cqs-next-btn', text: 'Next quiz', run: nextQuiz },
+    stop: { id: 'cqs-stop-btn', text: 'Stop', run: stopAll },
+  };
 
-    const logoHtml = `
-      <div class="cqs-hub-logo">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-          <line x1="12" y1="22.08" x2="12" y2="12"></line>
-        </svg>
-        Quiz AI
-      </div>
-    `;
-
-    const statusHtml = `
-      <div id="cqs-status-wrap">
-        <span class="cqs-label">What's happening</span>
-        <span id="cqs-status">${statusMsg}</span>
-      </div>
-    `;
-
-    if (showStart) {
-      t.innerHTML = `
-        ${logoHtml}
-        <div style="display: flex; gap: 8px;">
-          <button id="cqs-start-btn" data-phase="${targetPhase}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polyline></svg>
-            ${targetPhase === 'peer_review' ? 'Solve Peer Review' : targetPhase === 'quiz_single' ? 'Solve Quiz' : 'Auto-Solve Peers'}
-          </button>
-          ${targetPhase === 'collect' ? `
-            <button id="cqs-quiz-btn" data-phase="collect_quizzes" style="background: #3b82f6; border: none; padding: 0 16px; border-radius: 8px; color: white; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-              Auto-Solve Quizzes
-            </button>
-          ` : ''}
-        </div>
-      `;
-    } else {
-      t.innerHTML = `
-        ${logoHtml}
-        ${statusHtml}
-        <button id="cqs-stop-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12"></rect></svg>
-          Stop
-        </button>
-      `;
+  function showToolbar(status, buttons) {
+    let bar = document.getElementById('cqs-toolbar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'cqs-toolbar';
+      document.body.appendChild(bar);
     }
-
-    document.body.appendChild(t);
-
-    document.getElementById('cqs-start-btn')?.addEventListener('click', (e) => {
-      startPipeline(e.currentTarget.getAttribute('data-phase'));
-    });
-    document.getElementById('cqs-quiz-btn')?.addEventListener('click', (e) => {
-      startPipeline(e.currentTarget.getAttribute('data-phase'));
-    });
-    document.getElementById('cqs-stop-btn')?.addEventListener('click', stopPipeline);
+    bar.innerHTML = '<div class="cqs-hub-logo">Quiz AI</div><div id="cqs-status-wrap"><span id="cqs-status" role="status"></span></div>';
+    setStatus(status);
+    for (const name of buttons) {
+      const b = document.createElement('button');
+      b.id = BUTTONS[name].id;
+      b.type = 'button';
+      b.textContent = BUTTONS[name].text;
+      b.addEventListener('click', () => BUTTONS[name].run());
+      bar.appendChild(b);
+    }
   }
 
-  function setStatus(txt) {
+  function setStatus(text) {
     const el = document.getElementById('cqs-status');
-    if (el) {
-      el.textContent = txt;
-      // Brief glow effect on update
-      el.style.color = '#818cf8';
-      setTimeout(() => { if (el) el.style.color = ''; }, 600);
-    }
+    if (el) el.textContent = text;
+  }
+
+  function showIdle(status = 'Ready') {
+    showToolbar(status, isQuizPage ? ['page'] : courseSlug ? ['all'] : []);
+  }
+
+  function showReview(state, message) {
+    const total = state.quizUrls.length;
+    const more = state.currentIndex + 1 < total;
+    showToolbar(`Quiz ${state.currentIndex + 1} of ${total}. ${message}`, more ? ['next', 'stop'] : ['stop']);
   }
 
   // ════════════════════════════════════════════════════════════════════════════
-  //  PIPELINE ENTRY POINT
+  //  QUEUE — one quiz at a time, the person moves it on
   // ════════════════════════════════════════════════════════════════════════════
-  async function startPipeline(targetPhase = 'quiz') {
+  async function startQueue() {
     if (!courseSlug) {
-      setStatus('⚠ Not on a Coursera course page');
+      showToolbar('Open a Coursera course first.', []);
       return;
     }
-
-    // For single page auto-solver (Peer Review) start immediately if already there
-    if (targetPhase === 'peer_review' && isPeerReviewPage) {
-        await setState({ active: true, phase: 'peer_review', courseSlug });
-        location.reload();
-        return;
-    }
-
-    if (targetPhase === 'quiz_single' && isQuizPage) {
-        await setState({ active: true, phase: 'quiz', courseSlug, quizUrls: [location.href], currentIndex: 0 });
-        location.reload();
-        return;
-    }
-
-    if (targetPhase === 'collect_quizzes') {
-        await setState({ active: true, phase: 'collect_quizzes', courseSlug, quizUrls: [], currentIndex: 0 });
-        setStatus('Going to assignments...');
-        await delay(400);
-        location.href = `https://www.coursera.org/learn/${courseSlug}/home/assignments`;
-        return;
-    }
-
-    // Default: Quiz Collector Pipeline
-    await setState({
-      active: true,
-      phase: 'collect',
-      courseSlug,
-      quizUrls: [],
-      currentIndex: 0,
-    });
-    setStatus('Going to assignments...');
-    await delay(400);
-    location.href = `https://www.coursera.org/learn/${courseSlug}/home/assignments`;
+    await setState({ phase: 'collect', courseSlug, quizUrls: [], currentIndex: 0 });
+    const url = `https://www.coursera.org/learn/${courseSlug}/home/assignments`;
+    if (isAssignmentsPage) location.reload();
+    else location.href = url;
   }
 
-  async function stopPipeline() {
+  async function nextQuiz() {
+    const state = await getState();
+    const next = (state?.currentIndex ?? 0) + 1;
+    if (!state || next >= state.quizUrls.length) return stopAll();
+    await setState({ ...state, phase: 'fill', currentIndex: next });
+    location.href = state.quizUrls[next];
+  }
+
+  async function stopAll() {
+    stopped = true;
+    activeTask?.stop();
     await clearState();
-    setStatus('Stopped');
-    const btn = document.getElementById('cqs-stop-btn');
-    if (btn) {
-      btn.textContent = '🔄 Reload to start';
-      btn.onclick = () => location.reload();
+    showIdle('Stopped');
+  }
+
+  /** Fills one quiz and stops for review. `state` is null for a single quiz outside the queue. */
+  async function runQuiz(state) {
+    if (running) return;
+    running = true;
+    stopped = false;
+    let message;
+    try {
+      showToolbar('Opening the quiz...', ['stop']);
+      if (!findBlocks().length) await clickStartButton();
+      if (stopped) return;
+      await waitFor(() => findBlocks().length > 0, 12000);
+      await delay(800);
+      message = await answerQuiz();
+    } catch (e) {
+      console.error('[QuizAI]', e);
+      message = e.message;
+    } finally {
+      running = false;
     }
+    if (message === null) return; // stopped by the person
+    if (state) {
+      const latest = await getState();
+      if (!latest) return;
+      const reviewing = { ...latest, phase: 'review' };
+      await setState(reviewing);
+      showReview(reviewing, message);
+    } else showIdle(message);
   }
 
   // ════════════════════════════════════════════════════════════════════════════
-  //  WEB UI SOLVER (ChatGPT / Claude)
+  //  ASKING THE AI
   // ════════════════════════════════════════════════════════════════════════════
-  async function solveWithWebUI(forceAiChoice = null) {
-    // Default to ChatGPT, but allow fallback to Claude
-    const aiChoice = forceAiChoice || 'chatgpt';
+  function buildPrompt(questions) {
+    const lines = [
+      'Answer the quiz questions below.',
+      'Rules:',
+      '[SINGLE-CHOICE]: exactly one letter.',
+      '[MULTI-SELECT]: every correct letter.',
+      '[OPEN-ENDED]: only the value if a value is asked for, otherwise 1 to 2 sentences.',
+      'Pictures are attached. "[image Q2-1]" means the attached file Q2-1.png.',
+      'If a question cannot be answered from what is given, return an empty list for it. Do not guess what is missing.',
+      'Reply with one JSON object and nothing else, in this form:',
+      '{"answers": [{"q": 1, "a": ["A"]}, {"q": 2, "a": ["A", "C"]}, {"q": 3, "a": ["42"]}]}',
+      '',
+    ];
+    const kind = { radio: '[SINGLE-CHOICE]', checkbox: '[MULTI-SELECT]', text: '[OPEN-ENDED]' };
+    questions.forEach((q, i) => {
+      const named = t => t.replace(/\[image (\d+)/g, (_, n) => (q.failed.has(Number(n)) ? '[image missing' : `[image Q${i + 1}-${n}`));
+      lines.push(`Q${i + 1} ${kind[q.type]}`, named(q.text));
+      for (const o of q.options) lines.push(`${o.letter}. ${named(o.text).replace(/\n/g, '\n   ')}`);
+      lines.push('');
+    });
+    return lines.join('\n').trim();
+  }
 
-    const isChatGPT = aiChoice === 'chatgpt';
-    const TASK_KEY = isChatGPT ? 'cqsChatGptTask' : 'cqsClaudeTask';
-    const ANSWER_KEY = isChatGPT ? 'cqsChatGptAnswers' : 'cqsClaudeAnswers';
-    const AI_NAME = isChatGPT ? 'ChatGPT' : 'Claude';
-    const OPEN_MSG = isChatGPT ? 'OPEN_CHATGPT_TAB' : 'OPEN_CLAUDE_TAB';
+  const STAGES = {
+    preparing: 'is getting ready',
+    images_attached: 'has the pictures',
+    prompt_verified: 'has the questions',
+    sent: 'is reading the questions',
+    answering: 'is answering',
+  };
 
-    // Wait for questions
-    await waitFor(() => findBlocks().length > 0, 10000);
+  /** Sends one prompt to a fresh tab of the service and waits for the answer to this exact task. */
+  function askAi(service, thinking, prompt, images) {
+    const name = QuizSettings.SERVICES[service];
+    const taskId = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      const end = (fn, value) => {
+        clearTimeout(startTimer);
+        clearTimeout(endTimer);
+        activeTask = null;
+        fn(value);
+      };
+      const giveUp = text => {
+        chrome.runtime.sendMessage({ type: 'CANCEL_AI', taskId }).catch(() => undefined);
+        end(reject, new Error(text));
+      };
+      let startTimer = setTimeout(() => giveUp(`${name} did not open. Check its tab: you may need to sign in.`), 60000);
+      const endTimer = setTimeout(() => giveUp(`${name} took too long to answer.`), 480000);
+      activeTask = {
+        taskId,
+        stop: () => { chrome.runtime.sendMessage({ type: 'CANCEL_AI', taskId }).catch(() => undefined); end(resolve, null); },
+        onMessage: m => {
+          clearTimeout(startTimer);
+          if (m.type === 'AI_PROGRESS') setStatus(`${name} ${STAGES[m.stage] || 'is working'}...`);
+          else if (m.error) end(reject, new Error(m.error));
+          else end(resolve, { text: String(m.text || ''), thinking: m.thinking });
+        },
+      };
+      setStatus(`Opening ${name}...`);
+      chrome.runtime
+        .sendMessage({ type: 'ASK_AI', taskId, service, thinking, prompt, images })
+        .then(r => { if (r?.error && activeTask?.taskId === taskId) end(reject, new Error(r.error)); })
+        .catch(e => { if (activeTask?.taskId === taskId) end(reject, e); });
+    });
+  }
+
+  /** Returns the line to show when done, or null when the person pressed Stop. */
+  async function answerQuiz() {
     const blocks = findBlocks();
-    if (!blocks.length) { setStatus('⚠ No questions found on this page'); return; }
+    if (!blocks.length) return 'No questions found on this page.';
 
-    // Check if we already answered these newly found questions
-    // (A primitive check to prevent infinite loops if something fails)
-    const firstQKey = getQuestion(blocks[0])?.slice(0, 50);
-    if (firstQKey && answered.has(firstQKey)) {
-      setStatus(`✅ Already answered this quiz`);
-      return;
-    }
-
-
-    // ── Detect which blocks have visual content and capture screenshots ────────
-    setStatus(`Scanning for image-based questions...`);
-    const blockMeta = [];
-    const screenshotMap = {}; // { qIndex: dataUrl }
-    // Collect metadata
-    for (let i = 0; i < blocks.length; i++) {
-      const block = blocks[i];
-      const q = getQuestion(block);
-      const type = getType(block);
-      const opts = type !== 'text' ? getOptions(block) : [];
-      blockMeta.push({ block, q, type, opts });
-    }
-
-    // Capture image data directly via Offscreen Canvas locally
-    for (let i = 0; i < blocks.length; i++) {
-        if (hasVisualContent(blocks[i])) {
-            setStatus(`Capturing DataFrame/Image for Q${i + 1}...`);
-            const dataUrl = await captureBlockScreenshot(blocks[i]);
-            if (dataUrl) screenshotMap[i + 1] = dataUrl;
-            console.log(`[QuizAI] Q${i + 1} has visual content — screenshot extracted: ${!!dataUrl}`);
-        }
-    }
-
-    // Build numbered question list for the designated AI
-    let promptLines = [];
-    promptLines.push('Analyze the following educational items and extract the most factually accurate option(s) for each.');
-
-    if (Object.keys(screenshotMap).length > 0) {
-      promptLines.push('IMPORTANT: Some questions include images/screenshots attached — examine them carefully to answer correctly.');
-    }
-
-    promptLines.push('Rules:');
-    promptLines.push('  - Single-choice questions: respond with exactly 1 letter (e.g. "A")');
-    promptLines.push('  - Multi-select questions: respond with all correct letters (e.g. "A", "C")');
-    promptLines.push('  - Open-ended / free-text questions: If it asks for a specific value/number, respond ONLY with the raw number (e.g. "-19.5" or "0"). Do NOT write sentences. If it asks for an explanation, write a concise 1-2 sentence response. NO internal quotes.');
-    promptLines.push('CRITICAL JSON RULES: Output ONLY raw JSON. No markdown fences. No explanation. For open-ended answers, the entire answer must be a single JSON string with NO unescaped double-quotes inside it.');
-    promptLines.push('OUTPUT FORMAT:');
-    promptLines.push('{"answers": [{"q": 1, "a": ["A"]}, {"q": 2, "a": ["The answer is X because Y."]}]}');
-    promptLines.push('--- ITEMS ---');
-
-    blockMeta.forEach(({ q, type, opts }, i) => {
-      // Label question type explicitly so AI knows when to select multiple answers
-      const typeLabel = type === 'checkbox' ? '[MULTI-SELECT]' : type === 'text' ? '[OPEN-ENDED]' : '[SINGLE-CHOICE]';
-      promptLines.push(`Q${i + 1} ${typeLabel}: ${q}`);
-      if (screenshotMap[i + 1]) {
-        promptLines.push(`  [IMAGE SCREENSHOT ATTACHED for Q${i + 1} — refer to it for visual details]`);
-      }
-      if (opts.length) {
-        opts.forEach((o, j) => promptLines.push(`  ${String.fromCharCode(65 + j)}. ${o}`));
-      } else {
-        promptLines.push('  [Open-ended — if the question asks for a value, output ONLY the raw numeric value. Otherwise write short text]');
-      }
-      promptLines.push('');
-    });
-    promptLines.push('FINAL INSTRUCTION: You are an automated JSON API. DO NOT confirm receipt of these images. DO NOT ask how to proceed. Generate the requested JSON answers immediately without any conversational text.');
-
-    const prompt = promptLines.join('\n');
-    const taskId = Date.now().toString();
-    const screenshots = Object.entries(screenshotMap).map(([q, dataUrl]) => ({ q: parseInt(q), dataUrl }));
-
-    blocks.forEach(showLoader);
-    setStatus(`Opening ${AI_NAME} — wait for it to answer...`);
-
-    // Clear old answers, store the task payload (including screenshots for vision)
-    await chrome.storage.local.remove([ANSWER_KEY]);
-    await chrome.storage.local.set({
-      [TASK_KEY]: { prompt, taskId, timestamp: Date.now(), screenshots }
-    });
-
-    // Ask background to open the tab
-    chrome.runtime.sendMessage({ type: OPEN_MSG });
-
-    // Poll for answers (up to 3 minutes)
-    setStatus(`Waiting for ${AI_NAME} to answer...`);
-    const deadline = Date.now() + 180000;
-    let answeredQuiz = false;
-    let pollCount = 0;
-
-    while (Date.now() < deadline) {
-      await delay(2000);
-      pollCount++;
-
-      const stored = await new Promise(r =>
-        chrome.storage.local.get([ANSWER_KEY, 'cqsBridgeStatus'], d => r(d))
-      );
-
-      const bridgeStatus = stored['cqsBridgeStatus'] || '';
-
-      if (pollCount % 5 === 0) {
-        setStatus(`Still waiting for ${AI_NAME}... (${Math.round((Date.now() - (deadline - 180000)) / 1000)}s) [${bridgeStatus}]`);
-      }
-
-      if (!stored[ANSWER_KEY]) continue;
-      const ansData = stored[ANSWER_KEY];
-
-      // Error from bridge
-      if (ansData.error) {
-        setStatus(`⚠ ${AI_NAME}: ${ansData.error}`);
-        blocks.forEach(b => showError(b, ansData.error));
-        await chrome.storage.local.remove([ANSWER_KEY, 'cqsBridgeStatus']);
-        return false;
-      }
-
-      // Got a response (answers array OR rawText)
-      const hasAnswers = Array.isArray(ansData.answers) && ansData.answers.length > 0;
-      const hasRawText = ansData.rawText && ansData.rawText.length > 10;
-
-      if (hasAnswers || hasRawText) {
-        setStatus(`Got ${AI_NAME} response! Filling in answers...`);
-
-        let finalAnswers = ansData.answers || [];
-
-        // If answers is empty but rawText exists, try re-parsing here
-        if (!hasAnswers && hasRawText) {
-          finalAnswers = parseRawText(ansData.rawText);
-          console.log('[QuizAI] Re-parsed from rawText:', finalAnswers);
-        }
-
-        await applyWebUiAnswers(blockMeta, finalAnswers, AI_NAME);
-        await chrome.storage.local.remove([ANSWER_KEY]);
-
-        // Check if parsing yielded actual answers
-        if (finalAnswers.length === 0) {
-          setStatus(`⚠ ${AI_NAME}: Failed to parse answers`);
-          blocks.forEach(b => showError(b, `Failed to parse answers`));
-          return false; // Parsing failed -> Failure
-        }
-
-        // Mark as answered to prevent re-running on same block ONLY if successful
-        if (firstQKey) answered.set(firstQKey, true);
-
-        setStatus(`✅ ${AI_NAME} answered your quiz!`);
-
-        setStatus(`✅ ${AI_NAME} answered your quiz!`);
-        return true;
+    setStatus('Reading the questions...');
+    const questions = blocks.map(b => QuizExtract.question(b, blocks));
+    const images = [];
+    for (const [i, q] of questions.entries()) {
+      q.failed = new Set();
+      for (const [n, el] of q.images.entries()) {
+        const dataUrl = await QuizExtract.imageData(el);
+        if (dataUrl) images.push({ name: `Q${i + 1}-${n + 1}.png`, dataUrl });
+        else q.failed.add(n + 1);
       }
     }
 
-    setStatus(`⏱ Timed out — ${AI_NAME} took too long. Try again.`);
-    blocks.forEach(b => showError(b, `${AI_NAME} timed out`));
-    return false;
-  }
+    if (stopped) return null;
+    const prompt = buildPrompt(questions);
+    const choice = await QuizSettings.load();
+    const services = [choice.service, ...(choice.backup === 'none' ? [] : [choice.backup])];
+    questions.forEach(q => showLoader(q.block));
 
-  // Local fallback parser: extract answers from AI response text
-  function parseRawText(text) {
-    // 1. Try brace-balanced JSON extraction (handles extra text around JSON)
-    const candidates = [];
-    let depth = 0, start = -1;
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] === '{') {
-        if (depth === 0) start = i;
-        depth++;
-      } else if (text[i] === '}') {
-        if (depth > 0) {
-          depth--;
-          if (depth === 0 && start !== -1) {
-            candidates.push(text.slice(start, i + 1));
-            start = -1;
-          }
-        }
-      }
-    }
-    // Try largest candidate first (most complete), smallest last
-    for (const candidate of [...candidates].reverse()) {
+    let answers = null, used = '', lastError = '', note = '';
+    for (const service of services) {
+      used = QuizSettings.SERVICES[service];
       try {
-        const p = JSON.parse(candidate);
-        if (Array.isArray(p.answers) && p.answers.length) return p.answers;
-      } catch { /* try next */ }
-    }
-
-    // 2. Sanitize-then-parse: Fix common issues — unescaped quotes inside string values
-    for (const candidate of [...candidates].reverse()) {
-      try {
-        // Replace unescaped double-quotes inside string values with apostrophes
-        const sanitized = candidate
-          .replace(/:\s*"((?:[^"\\]|\\.)*)"/g, (match, inner) => {
-            // Re-escape any unescaped internal quotes in string values
-            const fixed = inner.replace(/(?<!\\)"/g, "'");
-            return ': "' + fixed + '"';
-          });
-        const p = JSON.parse(sanitized);
-        if (Array.isArray(p.answers) && p.answers.length) return p.answers;
-      } catch { /* try next */ }
-    }
-
-    // 4. Block-by-block fallback (Handles conversational multi-line answers)
-    const result = [];
-    const blocks = text.split(/(?:(?:\*\*|^|\n)\s*(?:Q|Question)\s*(\d+)[:.)\s])/i);
-    for (let i = 1; i < blocks.length; i += 2) {
-        const q = parseInt(blocks[i]);
-        const content = blocks[i + 1] || '';
-        const letterMatches = [...content.matchAll(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*\*)?([A-H])(?:\*\*|[.)])\s+/g)];
-        if (letterMatches.length > 0) {
-            const letters = letterMatches.map(m => m[1].toUpperCase());
-            result.push({ q, a: [...new Set(letters)] });
-        } else {
-            let txt = content;
-            const ansMatch = content.match(/Answer\s*:\s*([\s\S]+?)(?:\n\nExplanation|\n\n$|$)/i);
-            if (ansMatch) txt = ansMatch[1];
-            txt = txt.replace(/\*/g, '').trim();
-            if (txt.length > 2) result.push({ q, a: [txt] });
+        const reply = await askAi(service, choice.thinking, prompt, images);
+        if (reply === null) {
+          questions.forEach(q => clearBadge(q.block));
+          return null;
         }
+        answers = QuizExtract.parseAnswers(reply.text);
+        if (answers) {
+          if (choice.thinking && reply.thinking !== 'verified') note = ' Its thinking mode could not be confirmed.';
+          break;
+        }
+        lastError = `${used} answered, but not in a form that could be read.`;
+      } catch (e) {
+        lastError = e.message;
+      }
+      console.warn('[QuizAI]', used, lastError);
     }
-    return result;
-
-  }
-
-  async function applyWebUiAnswers(blockMeta, aiAnswers, aiName) {
-    const answerMap = {};
-    for (const item of aiAnswers) {
-      answerMap[item.q] = item.a || [];
+    if (!answers) {
+      questions.forEach(q => showError(q.block, lastError));
+      return `${lastError} Nothing was filled in.`;
     }
 
-    for (let i = 0; i < blockMeta.length; i++) {
-      const { block, q, type, opts } = blockMeta[i];
-      const qNum = i + 1;
-      const letters = answerMap[qNum] || [];
-      if (!letters.length) { showError(block, `${aiName} did not answer this question`); continue; }
-
-      if (type === 'text') {
-        const result = { answers: [], reasoning: letters[0] || '', suggestedText: letters[0] || '', confidence: 88 };
-        showAnswer(block, result, [], 'text', aiName);
-      } else {
-        const validLetters = letters.map(l => String(l).toUpperCase()).filter(l => /^[A-H]$/.test(l));
-        const result = { answers: validLetters.length ? validLetters : ['A'], reasoning: `Via ${aiName}`, confidence: 92 };
-        showAnswer(block, result, opts, type, aiName);
+    let filled = 0;
+    for (const [i, q] of questions.entries()) {
+      const result = QuizExtract.checkAnswer(q, answers[i + 1]);
+      if (result.error) showError(q.block, result.error);
+      else if (!(await fill(q, result))) showError(q.block, 'The answer could not be filled in. Check this question yourself.');
+      else {
+        showAnswer(q, result, used);
+        filled++;
       }
     }
+    return `${filled} of ${questions.length} filled in by ${used}.${note} Check them, then submit yourself.`;
   }
 
   // ════════════════════════════════════════════════════════════════════════════
-  //  PHASE 1: Collect pending peer reviews from the assignments page
-  //  Strategy: group Submit + Review links by shared /peer/<ID>/<slug> key.
-  //  Only queue when submission is done AND reviews aren't all complete yet.
+  //  FILLING IN
   // ════════════════════════════════════════════════════════════════════════════
-  async function collectAndStartQuizzes(state) {
-    setStatus('Scanning assignments page...');
-    await waitFor(() => document.querySelector('a[href*="/peer/"]'), 12000);
-    await delay(1000);
-
-    const urls = [];
-    const peerLinkMap = {}; // keyed by "<ID>/<slug>"
-
-    [...document.querySelectorAll('a[href*="/peer/"]')].forEach(a => {
-      const href = a.href || '';
-      // Extract /peer/<ID>/<slug> as the grouping key
-      const m = href.match(/\/peer\/([^/?#]+\/[^/?#]+)/);
-      if (!m) return;
-      const key = m[1]; // e.g. "KOk5G/graphics-lies"
-      if (!peerLinkMap[key]) peerLinkMap[key] = {};
-
-      const txt = (a.innerText || a.textContent || '').trim().replace(/\s+/g, ' ');
-      const isReview = /review\s+\d+\s+peer/i.test(txt) ||
-                       href.includes('give-feedback') ||
-                       href.includes('review-next');
-      const isSubmit = /submit\s+your\s+assignment/i.test(txt) && !isReview;
-
-      if (isSubmit && !peerLinkMap[key].submitLink) {
-        peerLinkMap[key].submitLink = a;
-      } else if (isReview && !peerLinkMap[key].reviewLink) {
-        peerLinkMap[key].reviewLink = a;
-        peerLinkMap[key].reviewHref = href;
-        // Extract count from "Review 4 peers' assignments."
-        const countMatch = txt.match(/review\s+(\d+)\s+peer/i);
-        if (countMatch) peerLinkMap[key].peerCount = parseInt(countMatch[1], 10);
-      }
-    });
-
-    for (const [key, group] of Object.entries(peerLinkMap)) {
-      const { submitLink, reviewLink, reviewHref } = group;
-      let peerCount = group.peerCount || 3;
-
-      // Must have a review link
-      if (!reviewLink || !reviewHref) {
-        console.log(`[QuizAI] [${key}] No review link found — skipping`);
-        continue;
-      }
-
-      // ── Check A: Has the peer review already been fully completed? ─────────
-      // Coursera uses div-based layout (class css-1o8v0v5), not tr/li/[role=row]
-      // Walk up the parent chain to find the div that contains the "X/Y reviewed" text
-      const reviewRow = findStatusRow(reviewLink, 'reviewed');
-      const reviewRowTxt = (reviewRow?.innerText || '').replace(/\s+/g, ' ');
-      const progressMatch = reviewRowTxt.match(/(\d+)\s*\/\s*(\d+)\s*reviewed/i);
-      let alreadyDone = 0;
-      if (progressMatch) {
-        const done = parseInt(progressMatch[1], 10);
-        const total = parseInt(progressMatch[2], 10);
-        if (total > peerCount) peerCount = total; // displayed total is authoritative
-        alreadyDone = done;
-        if (done >= total) {
-          console.log(`[QuizAI] [${key}] Peer review done (${done}/${total}) — skipping`);
-          continue;
-        }
-        console.log(`[QuizAI] [${key}] Peer review in progress (${done}/${total}) — need ${total - done} more`);
-      } else {
-        // No "X/Y reviewed" text — check for a completion icon in any nearby ancestor
-        const nearestRow = findRowContainer(reviewLink);
-        if (nearestRow && isRowCompleted(nearestRow)) {
-          console.log(`[QuizAI] [${key}] Review row shows completed icon — skipping`);
-          continue;
-        }
-      }
-
-      // ── Check B: Is the submission done? ──────────────────────────────────
-      let submissionDone = false;
-      if (submitLink) {
-        // Walk up until we find an ancestor containing "Submitted"
-        const submitRow = findStatusRow(submitLink, 'Submitted') || findRowContainer(submitLink);
-        const submitRowTxt = (submitRow?.innerText || submitLink.parentElement?.innerText || '').replace(/\s+/g, ' ');
-        const hasSubmittedWord = /\bSubmitted\b/i.test(submitRowTxt);
-        const hasCompletedIcon = submitRow ? isRowCompleted(submitRow) : false;
-        submissionDone = hasSubmittedWord || hasCompletedIcon;
-        console.log(`[QuizAI] [${key}] Submit row: "${submitRowTxt.slice(0, 150)}" | submitted=${hasSubmittedWord} icon=${hasCompletedIcon}`);
-      } else {
-        // No submit link — cannot confirm submission; skip to be safe
-        submissionDone = false;
-        console.log(`[QuizAI] [${key}] No submit link found — skipping (cannot verify submission)`);
-      }
-
-      if (!submissionDone) {
-        console.log(`[QuizAI] [${key}] Submission NOT done — skipping peer review`);
-        continue;
-      }
-
-      // peerReviewTarget = REMAINING reviews (total - already done)
-      // e.g. if 1/4 done → target = 3, so extension does exactly 3 more
-      const remaining = peerCount - alreadyDone;
-      console.log(`[QuizAI] [${key}] ✅ Queuing peer review: ${reviewHref} (${remaining} remaining of ${peerCount})`);
-      urls.push({ url: reviewHref, peerReviewTarget: remaining });
+  async function fill(q, result) {
+    if (q.type === 'text') return fillText(q.block, result.text);
+    const wanted = new Set(result.picked.map(o => o.letter));
+    const inputs = () => [...q.block.querySelectorAll(`input[type="${q.type}"]`)];
+    const letter = i => q.options[i]?.letter;
+    for (let i = 0; i < q.options.length; i++) {
+      const input = inputs()[i]; // looked up again each time: the page may redraw after a click
+      if (!input) return false;
+      // A radio button is never clicked off; a ticked box the AI did not choose is.
+      if (input.checked !== wanted.has(letter(i)) && (wanted.has(letter(i)) || q.type === 'checkbox')) input.click();
+      await delay(30);
     }
-
-    // ── STEP 3: Report & start ─────────────────────────────────────────────
-    if (!urls.length) {
-      setStatus('✅ All peer reviews done!');
-      await clearState();
-      return;
-    }
-
-    setStatus(`Found ${urls.length} peer review(s) to do. Starting...`);
-    await delay(600);
-
-    // Use 'peer_review_queue' — NOT 'quiz' — so init() routes to autoSolvePeerReview
-    // and never accidentally dispatches autoSolveAndSubmit on a peer review page.
-    const newState = { ...state, phase: 'peer_review_queue', quizUrls: urls, currentIndex: 0 };
-    await setState(newState);
-    location.href = urls[0].url || urls[0];
+    return inputs().length === q.options.length && inputs().every((input, i) => input.checked === wanted.has(letter(i)));
   }
+
+  function fillText(block, answer) {
+    const box =
+      block.querySelector('input[aria-label="Enter answer here"], textarea[aria-label="Enter answer here"], input[placeholder*="Enter answer"], textarea[placeholder*="Enter answer"]') ||
+      block.querySelector('input[type="text"], input[type="number"], input:not([type])') ||
+      [...block.querySelectorAll('textarea')].find(t => !t.closest('.monaco-editor, [class*="CodeMirror"]')) ||
+      block.querySelector('[contenteditable="true"]');
+    if (!box) return false;
+    box.focus();
+    if (box.isContentEditable) {
+      getSelection().selectAllChildren(box);
+      document.execCommand('insertText', false, answer);
+      return box.innerText.trim() !== '';
+    }
+    // React only notices a value that was set through the element's own setter.
+    const proto = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(box, answer);
+    box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: answer }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    box.blur();
+    return box.value !== '';
+  }
+
 
   // ════════════════════════════════════════════════════════════════════════════
   //  PHASE 1B: Collect pending quizzes from the assignments page
   // ════════════════════════════════════════════════════════════════════════════
   async function collectQuizzes(state) {
-    setStatus('Scanning for quizzes...');
-    await waitFor(() => document.querySelector('a'), 12000);
+    const isQuizLink = a => /\/(quiz|exam|assignment-submission)\//.test(a.href);
+    await waitFor(() => [...document.querySelectorAll('a')].some(isQuizLink), 12000);
     await delay(1000);
 
-    const urls = [];
-    const allLinks = [...document.querySelectorAll('a')];
-    allLinks.forEach(a => {
-        const href = a.href || '';
-        // Look for quiz or exam links
-        if (href.includes('/quiz/') || href.includes('/exam/') || href.includes('/assignment-submission/')) {
-            // Find container to check if it's already done
-            const row = findRowContainer(a);
-            if (row && isRowCompleted(row)) {
-                console.log('[QuizAI] Skipping completed quiz:', href);
-                return;
-            }
-
-            // Check if this quiz was previously failed
-            let forceClaude = false;
-            if (row && (row.innerText || '').toLowerCase().includes("didn't pass")) {
-                forceClaude = true;
-                console.log('[QuizAI] Found broken/failed quiz, forcing Claude:', href);
-            }
-
-            // push an object instead of string so it can carry forceClaude flag
-            const exists = urls.some(u => (typeof u === 'string' ? u : u.url) === href);
-            if (!exists) {
-                urls.push(forceClaude ? { url: href, forceClaude: true } : href);
-            }
-        }
-    });
-
-    if (!urls.length) {
-        setStatus('✅ No pending quizzes found!');
-        await clearState();
-        return;
+    const urls = new Set();
+    for (const a of [...document.querySelectorAll('a')].filter(isQuizLink)) {
+      const row = findRowContainer(a);
+      if (!(row && isRowCompleted(row))) urls.add(a.href);
     }
-
-    setStatus(`Found ${urls.length} pending quizzes. Starting...`);
-    await delay(600);
-    const newState = { ...state, phase: 'quiz', quizUrls: urls, currentIndex: 0 };
-    await setState(newState);
-    location.href = urls[0].url || urls[0];
-  }
-
-  // ── Helper: walk up DOM to find a row containing a specific status keyword ──
-  // Coursera's modern layout uses nested divs (class css-1o8v0v5), not tr/li/[role=row].
-  // This helper finds the tightest ancestor whose innerText includes the keyword.
-  function findStatusRow(el, keyword) {
-    let node = el?.parentElement;
-    for (let d = 0; d < 10; d++) {
-      if (!node || node === document.body) return null;
-      const txt = (node.innerText || '');
-      if (txt.toLowerCase().includes(keyword.toLowerCase())) return node;
-      node = node.parentElement;
+    if (!(await getState())) return; // stopped meanwhile
+    if (!urls.size) {
+      await clearState();
+      showIdle('No unfinished quizzes found.');
+      return;
     }
-    return null;
+    const quizUrls = [...urls];
+    await setState({ ...state, phase: 'fill', quizUrls, currentIndex: 0 });
+    location.href = quizUrls[0];
   }
 
   // ── Helper: walk up DOM to find the row/item container of a link ─────────
@@ -685,279 +363,19 @@
     // Check SVG icons — Coursera uses SVG for the green checkmark
     for (const svg of rowEl.querySelectorAll('svg')) {
       const ariaLabel = (svg.getAttribute('aria-label') || '').toLowerCase();
-      const cls = (svg.className?.baseVal || svg.className || '').toLowerCase();
+      const cls = (svg.getAttribute('class') || '').toLowerCase();
       const titleTxt = (svg.querySelector('title')?.textContent || '').toLowerCase();
-      if (/complet|check|done|pass|success|verified/.test(ariaLabel + cls + titleTxt)) return true;
+      const all = `${ariaLabel} ${cls} ${titleTxt}`;
+      if (/incomplete|uncheck|not (complete|passed|done)/.test(all)) continue;
+      if (/complet|check|done|pass|success|verified/.test(all)) return true;
     }
     // Check img alt texts
     for (const img of rowEl.querySelectorAll('img[alt]')) {
-      if (/complet|check|done|pass/.test((img.alt || '').toLowerCase())) return true;
+      if (/incomplete|uncheck|not (complete|passed|done)/i.test(img.alt)) continue;
+      if (/complet|check|done|pass/i.test(img.alt)) return true;
     }
     return false;
   }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  //  PHASE 2: Auto-solve and submit one quiz
-  // ════════════════════════════════════════════════════════════════════════════
-  async function autoSolveAndSubmit(state) {
-    const total = state.quizUrls.length;
-    const idx = state.currentIndex;
-    const currentQuizItem = state.quizUrls[idx];
-    let isClaudeForced = typeof currentQuizItem === 'object' && currentQuizItem.forceClaude;
-
-    setStatus(`Quiz ${idx + 1} of ${total} — Opening...`);
-
-    // Step A: Click Start / Resume / Retry if present
-    const isNativeRetry = await clickStartButton();
-    if (isNativeRetry && !isClaudeForced) {
-        console.log('[QuizAI] Natively detected a Retry button override. Upgrading to Claude!');
-        isClaudeForced = true;
-    }
-
-    // Step B: Wait for question blocks to actually appear in DOM
-    setStatus(`Quiz ${idx + 1} of ${total} — Loading questions...`);
-    await waitFor(() => findBlocks().length > 0, 12000);
-    await delay(800); // extra settle for React re-renders
-
-    // Step C: Solve all questions (Using Web UI logic now)
-    setStatus(`Quiz ${idx + 1} of ${total} — Answering...`);
-    let success = false;
-
-    if (isClaudeForced) {
-      setStatus(`Quiz ${idx + 1} of ${total} — Retrying failed quiz with Claude...`);
-      success = await solveWithWebUI('claude');
-    } else {
-      success = await solveWithWebUI();
-      // Automatic Fallback to Claude if ChatGPT fails or times out
-      if (!success) {
-        setStatus(`⚠ Failed with preferred AI. Falling back to Claude...`);
-        await delay(2000);
-        success = await solveWithWebUI('claude');
-      }
-    }
-
-    // Step D: Check honor code checkbox
-    setStatus(`Quiz ${idx + 1} of ${total} — Checking honor pledge...`);
-    await checkHonorCode();
-    await delay(600);
-
-    // Step E: Submit
-    setStatus(`Quiz ${idx + 1} of ${total} — Submitting...`);
-    const submitted = await submitQuiz();
-
-    if (submitted) {
-      setStatus(`Quiz ${idx + 1} of ${total} — Done ✅`);
-    } else {
-      setStatus(`Quiz ${idx + 1} of ${total} — Submit button not found ⚠`);
-    }
-    await delay(2500);
-
-    // Step F: Move to next quiz or finish
-    const nextIndex = idx + 1;
-    if (nextIndex < total) {
-      const newState = { ...state, currentIndex: nextIndex };
-      await setState(newState);
-      const nextUrl = typeof state.quizUrls[nextIndex] === 'object' ? state.quizUrls[nextIndex].url : state.quizUrls[nextIndex];
-      location.href = nextUrl;
-    } else {
-      await clearState();
-      setStatus(`✅ All ${total} quizzes completed!`);
-      await delay(2000);
-      location.href = `https://www.coursera.org/learn/${state.courseSlug}/home/assignments`;
-    }
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  //  PEER REVIEW AUTO-SOLVER
-  // ════════════════════════════════════════════════════════════════════════════
-  // NOTE: Assignment submission automation has been intentionally removed.
-  // Only peer review grading automation is retained below.
-
-  async function autoSolvePeerReview(state) {
-    // 1. Wait for SPA to mount "Start Reviewing" or rubric
-    await delay(1500);
-
-    let startReviewBtn = null;
-    await waitFor(() => {
-        const allBtns = [...document.querySelectorAll('button, a, .cds-button-primary')];
-        startReviewBtn = allBtns.find(b => {
-             const txt = (b.innerText || '').toLowerCase().trim();
-             return txt === 'start reviewing' || txt === 'review peers' || txt === 'resume reviewing';
-        });
-        const isGradingActive = document.querySelectorAll('input[type="radio"]').length > 0;
-        return startReviewBtn || isGradingActive;
-    }, 6000);
-
-    if (startReviewBtn) {
-         setStatus('Entering peer grading view...');
-         startReviewBtn.click();
-         await delay(4000); // let SPA route us to /review-next
-         const isGradingActive = document.querySelectorAll('input[type="radio"]').length > 0;
-         if (!isGradingActive && !location.href.includes('review-next')) {
-            setStatus('Checking context...');
-            await delay(1000);
-         }
-    }
-
-    const fieldsets = [...document.querySelectorAll('fieldset, .rc-FormPartsQuestion, .rc-RubricCriteria')];
-    if (fieldsets.length === 0) {
-        // Double check: if it says "You have reviewed X peers" and there's no Start Reviewing button, we are done!
-        const bodyTxt = document.body.innerText.toLowerCase();
-        if (bodyTxt.includes('done') || bodyTxt.includes('keep reviewing') || bodyTxt.includes('to pass this assignment, you must')) {
-             if (state?.phase === 'peer_review' || state?.phase === 'peer_review_queue') {
-                   setStatus('✅ Peer reviews complete! Moving on...');
-                   await delay(2000);
-                   const nextIndex = state.currentIndex + 1;
-                   if (state.quizUrls && nextIndex < state.quizUrls.length) {
-                       const newState = { ...state, currentIndex: nextIndex };
-                       await setState(newState);
-                       const nextUrl = typeof state.quizUrls[nextIndex] === 'object' ? state.quizUrls[nextIndex].url : state.quizUrls[nextIndex];
-                       location.href = nextUrl;
-                   } else {
-                       await clearState();
-                       location.href = `https://www.coursera.org/learn/${state.courseSlug}/home/assignments`;
-                   }
-                   return;
-             }
-        }
-        setStatus('⚠ No peer review rubric found.');
-        return;
-    }
-
-    setStatus('Extracting student submission & rubric...');
-
-    // Instead of using the AI bridge, instantly assign Maximum Points for Peer Reviews!
-    setStatus('Applying MAXIMUM MAX points and feedback...');
-
-    // Inject Generic Free Text Comments
-    const textboxes = [...document.querySelectorAll('div[role="textbox"], textarea')];
-    for (let tb of textboxes) {
-       tb.focus();
-       document.execCommand('selectAll', false, null);
-       document.execCommand('delete', false, null);
-       document.execCommand('insertText', false, 'Great job on this assignment! Everything looks thoroughly explained and implemented perfectly.');
-       // Fire a native InputEvent so React re-validates the form state
-       tb.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true }));
-       await delay(100);
-    }
-
-    // Try to apply maximum radio button scores by grouping 'name' attributes
-    const radioButtons = Array.from(document.querySelectorAll('input[type="radio"]'));
-    const groupedRadios = radioButtons.reduce((groups, radio) => {
-        const name = radio.getAttribute('name');
-        if (name) {
-            if (!groups[name]) groups[name] = [];
-            groups[name].push(radio);
-        }
-        return groups;
-    }, {});
-
-    Object.values(groupedRadios).forEach(group => {
-        let maxPoints = -1;
-        let bestRadio = null;
-
-        group.forEach(radio => {
-            const label = radio.closest('label') || radio.closest('.rc-RubricCriteria') || radio.parentElement;
-            if (label) {
-                const match = label.innerText.match(/(\d+)\s*point/i);
-                if (match) {
-                    const points = parseInt(match[1], 10);
-                    if (points >= maxPoints) { // >= ensures we pick the last one if tied (often visual highest)
-                        maxPoints = points;
-                        bestRadio = radio;
-                    }
-                } else if (maxPoints === -1) {
-                    // Fallback: if no text parsed, just assume the last one is best later
-                    bestRadio = radio;
-                }
-            }
-        });
-
-        if (bestRadio) {
-            bestRadio.click();
-            bestRadio.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    });
-
-    await delay(1500);
-    // Auto-click the Submit Review button (broaden selector to catch all button variants)
-    const allBtns = [...document.querySelectorAll('button')];
-    const actualSubmitReview = allBtns.find(b => /submit\s*review/i.test((b.innerText || b.textContent || '')));
-    if (actualSubmitReview && !actualSubmitReview.disabled) {
-         setStatus('Submitting review...');
-         actualSubmitReview.click();
-         await delay(4000); // wait for confirmation screen
-
-         // ── BUG-02 fix: always read reviewsCompleted from storage before incrementing.
-         // The in-memory `state` object is reconstructed on every page reload, so
-         // mutating it directly loses the count if a navigation occurs between reviews.
-         // Reading from storage first makes the increment reload-safe.
-         const freshState = await getState();
-         const newCount = (freshState.reviewsCompleted || 0) + 1;
-         const updatedState = { ...freshState, reviewsCompleted: newCount };
-         await setState(updatedState);
-
-         // Use the per-assignment target (3 or 4) stored in quizUrls entry
-         const currentItem = updatedState.quizUrls?.[updatedState.currentIndex];
-         const target = (typeof currentItem === 'object' && currentItem.peerReviewTarget > 0)
-           ? currentItem.peerReviewTarget
-           : 3; // default fallback
-
-         console.log(`[QuizAI] Peer reviews completed this session: ${newCount}/${target}`);
-
-         if (newCount < target) {
-             setStatus(`Submitted ✓ (${newCount}/${target}) — loading next peer...`);
-
-             // Coursera SPA: after submit it shows a "Keep reviewing" / "Next feedback" button
-             // OR it automatically loads the next submission. Handle both:
-             await delay(2000);
-             const nextBtn = [...document.querySelectorAll('button, a')].find(b =>
-               /keep\s*review|next\s*(feedback|peer|review)|review\s*another|continue/i.test(b.innerText || '')
-             );
-             if (nextBtn) {
-               nextBtn.click();
-               await delay(2000);
-             }
-
-             // Wait for the new rubric (radio buttons or fieldset) to load in-place
-             await waitFor(
-               () => document.querySelectorAll('input[type="radio"], fieldset').length > 0,
-               10000
-             );
-             await delay(600); // settle
-
-             // Pass updatedState (with correct newCount) so recursive call has the latest data
-             autoSolvePeerReview(updatedState);
-         } else {
-             setStatus(`✅ All ${target} peer reviews done! Proceeding...`);
-             await delay(2000);
-             // Use updatedState (the storage-backed copy) to reset the counter cleanly
-             const doneState = { ...updatedState, reviewsCompleted: 0 };
-             await setState(doneState);
-
-             // Fall back to Master Queue if active
-             if (doneState.quizUrls && typeof doneState.currentIndex !== 'undefined') {
-                 const nextIndex = doneState.currentIndex + 1;
-                 if (nextIndex < doneState.quizUrls.length) {
-                     const advancedState = { ...doneState, currentIndex: nextIndex };
-                     await setState(advancedState);
-                     const nextUrl = typeof doneState.quizUrls[nextIndex] === 'object' ? doneState.quizUrls[nextIndex].url : doneState.quizUrls[nextIndex];
-                     location.href = nextUrl;
-                     return;
-                 }
-             }
-
-             // If manual loop, exit to assignments page
-             await clearState();
-             location.href = location.href.replace(/\/peer\/([^\/]+)\/([^\/]+)\/.*$/, '/home/assignments');
-         }
-         return;
-    }
-
-    setStatus('Peer reviewed! Click Next/Submit manually.');
-  }
-
-  // ─── Click Start / Resume / Retry button on quiz page ────────────────────
   async function clickStartButton() {
     await delay(2000); // wait for SPA to mount
 
@@ -1021,11 +439,8 @@
 
     if (!startBtn) {
       console.log('[QuizAI] Start/Resume button not found. Assuming quiz is open.');
-      return false; // No start/resume button — quiz is already open
+      return; // No start/resume button — quiz is already open
     }
-
-    const btnText = (startBtn.innerText || startBtn.textContent || '').trim().toLowerCase();
-    const isRetry = /retry|retake|try again/i.test(btnText) || btnText.includes('new attempt');
 
     // Dispatch a full suite of events to ensure React registers the click
     const events = ['mousedown', 'mouseup', 'click'];
@@ -1061,7 +476,7 @@
         if (confirmBtn) {
           confirmBtn.click();
           await delay(2500); // wait for quiz to fully load after confirming
-          return isRetry;
+          return;
         }
       }
       // Also check page-level buttons that appeared after the click
@@ -1073,155 +488,15 @@
       if (pageConfirm) {
         pageConfirm.click();
         await delay(2000);
-        return isRetry;
+        return;
       }
     }
 
     // No modal appeared — quiz should already be open, give it a moment
     await delay(1000);
-    return isRetry;
+    return;
   }
 
-  // ─── Check honor code checkbox ─────────────────────────────────────────────
-  async function checkHonorCode() {
-    window.scrollTo(0, document.body.scrollHeight);
-    await delay(800);
-
-    const allCheckboxes = document.querySelectorAll('input[type="checkbox"]');
-    for (const box of allCheckboxes) {
-      if (box.checked) continue;
-
-      // Get all text near the checkbox (parent label, next sibling, wrapper div)
-      const labelText = (box.closest('label')?.innerText || '').toLowerCase();
-      const parentText = (box.parentElement?.innerText || '').toLowerCase();
-      const nextSiblingText = (box.nextElementSibling?.innerText || '').toLowerCase();
-      const combinedText = ` ${labelText} ${parentText} ${nextSiblingText} `;
-
-      const isHonorCode = combinedText.includes('honor') ||
-        combinedText.includes('understand that submitting work') ||
-        combinedText.includes('submitting work that isn\'t my own') ||
-        combinedText.includes('certify') ||
-        combinedText.includes('agree');
-
-      if (isHonorCode) {
-        // Coursera uses React, so we must dispatch a robust sequence of events
-        box.checked = true;
-        const events = ['mousedown', 'mouseup', 'click', 'input', 'change'];
-        events.forEach(et => {
-          box.dispatchEvent(new MouseEvent(et, { bubbles: true, cancelable: true, view: window }));
-        });
-
-        // Also try clicking exactly on the label if it exists, as React often binds onClick there
-        const label = box.closest('label');
-        if (label) label.click();
-
-        console.log('[QuizAI] Honor code checked successfully.');
-        break; // Only check one
-      }
-    }
-  }
-
-  // ─── Submit the quiz ────────────────────────────────────────────────────────
-  async function submitQuiz() {
-    window.scrollTo(0, document.body.scrollHeight);
-    await delay(1000); // Give the page a moment to react to the scroll
-
-    // ── Step 1: find and click the page's bottom Submit button ──
-    const submitTexts = ['submit', 'submit quiz', 'submit exam', 'submit assignment'];
-    const findSubmit = () => document.querySelector('[data-testid="submit-button"]') ||
-      [...document.querySelectorAll('button, a[role="button"], div[role="button"]')].find(b =>
-        submitTexts.includes((b.innerText?.trim() || '').toLowerCase())
-      );
-
-    let pageSubmit = findSubmit();
-
-    if (!pageSubmit) {
-      // One more scroll and retry if not found
-      window.scrollTo(0, document.body.scrollHeight);
-      await delay(1000);
-      pageSubmit = findSubmit();
-    }
-
-    if (!pageSubmit) return false;
-
-    // Wait for the button to become officially enabled by React (it briefly disables after checking honor code)
-    let isEnabled = false;
-    for (let i = 0; i < 15; i++) { // Poll for up to 3 seconds
-      if (pageSubmit.getAttribute('aria-disabled') !== 'true' && !pageSubmit.disabled) {
-        isEnabled = true;
-        break;
-      }
-      await delay(200);
-    }
-
-    if (!isEnabled) {
-      console.warn('[QuizAI] Submit button remained disabled.');
-      return false;
-    }
-
-    // Click multiple times to ensure the click registers through React interceptors
-    await delay(300); // final breathing room
-    pageSubmit.click();
-    await delay(300);
-    pageSubmit.click();
-    await delay(1000);
-
-    // ── Step 2: Poll up to 5 s for the "Ready to submit?" modal ──
-    const modalSubmitBtn = await waitForModalSubmit(5000);
-    if (modalSubmitBtn) {
-      modalSubmitBtn.click();
-      await delay(300);
-      modalSubmitBtn.click(); // Double tap modal submit too
-      await delay(2500);
-    }
-
-    return true;
-  }
-
-  // Find the Submit button inside the "Ready to submit?" confirmation modal.
-  // Live DOM confirmed structure:
-  //   .cds-modal-backdrop > .cds-modal-container > [div with H2 "Ready to submit?"] + [buttons]
-  // Strategy: find H2 with that text, go up 2 levels to cds-modal-container, get buttons there.
-  async function waitForModalSubmit(maxMs) {
-    const start = Date.now();
-    while (Date.now() - start < maxMs) {
-      await delay(350);
-
-      // Method 1: find modal heading — "Ready to submit?" OR "Missing or invalid answers"
-      const headings = document.querySelectorAll('h1,h2,h3,h4');
-      for (const h of headings) {
-        const txt = (h.innerText || '').trim().toLowerCase();
-        const isSubmitModal = txt.startsWith('ready to submit') || txt.includes('missing or invalid');
-        const submitTexts = ['submit', 'submit quiz', 'submit exam', 'submit assignment'];
-        if (isSubmitModal) {
-          // Walk up to find the Submit button inside the modal container
-          for (const ancestor of [h.parentElement?.parentElement, h.parentElement?.parentElement?.parentElement]) {
-            if (!ancestor) continue;
-            const btn = [...ancestor.querySelectorAll('button, a[role="button"], div[role="button"]')]
-              .find(b => submitTexts.includes((b.innerText?.trim() || '').toLowerCase()));
-            if (btn) { console.log('[QuizAI] Modal submit found via heading ancestor'); return btn; }
-          }
-        }
-      }
-
-      // Method 2: any visible modal container with a Submit button
-      const submitTexts = ['submit', 'submit quiz', 'submit exam', 'submit assignment'];
-      for (const sel of ['.cds-modal-container', '[class*="modal-container"]', '.cds-modal-backdrop', '[class*="modal-backdrop"]']) {
-        const container = document.querySelector(sel);
-        if (container) {
-          const btn = [...container.querySelectorAll('button, a[role="button"], div[role="button"]')]
-            .find(b => submitTexts.includes((b.innerText?.trim() || '').toLowerCase()));
-          if (btn) { console.log('[QuizAI] Modal submit found via', sel); return btn; }
-        }
-      }
-    }
-    console.log('[QuizAI] Modal submit NOT found after', maxMs, 'ms');
-    return null;
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  //  QUIZ DOM PARSERS
-  // ════════════════════════════════════════════════════════════════════════════
   function findBlocks() {
     const seen = new Set(), results = [];
 
@@ -1315,203 +590,20 @@
       });
     }
 
+    // One question can match twice, as an outer part and as something inside it. Keep the outer one once.
+    const unique = results.filter(r => !results.some(o => o !== r && o.contains(r)));
+
     // ── Sort results by vertical DOM position to preserve quiz order ─────────
-    results.sort((a, b) => {
+    unique.sort((a, b) => {
       const ra = a.getBoundingClientRect();
       const rb = b.getBoundingClientRect();
       return (ra.top + window.scrollY) - (rb.top + window.scrollY);
     });
 
-    console.log(`[QuizAI] findBlocks() found ${results.length} question(s)`);
-    return results;
+    console.log(`[QuizAI] findBlocks() found ${unique.length} question(s)`);
+    return unique;
   }
 
-
-  // ─── Image/visual content detection ────────────────────────────────────────
-  // ─── Image/visual content detection ────────────────────────────────────────
-  function getCompanionImage(block) {
-    // 1. Look for images directly inside the block
-    const innerImgs = [...block.querySelectorAll('img')];
-    const validInner = innerImgs.find(img => (img.naturalWidth || img.width || 0) > 60 || img.src);
-    if (validInner) return validInner;
-
-    // 2. Look at preceding siblings (Coursera renders DataFrames as <figure><img> visually above the question)
-    let prev = block.previousElementSibling;
-    for (let i = 0; i < 3; i++) { // look up to 3 siblings up
-      if (!prev) break;
-      if (prev.tagName === 'FIGURE' || prev.tagName === 'IMG' || prev.querySelector('img')) {
-        const img = prev.tagName === 'IMG' ? prev : prev.querySelector('img');
-        if (img && ((img.naturalWidth || img.width || 0) > 60 || img.src)) return img;
-      }
-      prev = prev.previousElementSibling;
-    }
-
-    return null;
-  }
-
-  function hasVisualContent(block) {
-    if (getCompanionImage(block)) return true;
-
-    // Canvas/SVG embedded directly
-    if (block.querySelector('canvas')) return true;
-    const svgs = [...block.querySelectorAll('svg')];
-    if (svgs.some(svg => (svg.getBoundingClientRect().width || 0) > 60)) return true;
-
-    // "Shown above" hint (fallback)
-    if (/shown above/i.test(block.innerText)) return true;
-
-    return false;
-  }
-
-  // ─── Capture image directly via Canvas (No background script / activeTab needed) ───
-  async function captureBlockScreenshot(block) {
-    try {
-      const imgTarget = getCompanionImage(block);
-
-      if (!imgTarget) {
-          // If a Canvas exists, dump it directly
-          const cvs = block.querySelector('canvas');
-          if (cvs) return cvs.toDataURL('image/png');
-          return null; // For SVGs or missing images, we skip (vision models handle images best)
-      }
-
-      // We have an <img> tag. Draw it to an offscreen canvas to get Base64.
-      // This bypasses entirely the brittle chrome.tabs.captureVisibleTab.
-      return await new Promise((resolve, reject) => {
-        // Coursera uses cloudfront URLs which fully support CORS, but we set anonymous to be safe
-        const imgObj = new Image();
-        imgObj.crossOrigin = 'Anonymous';
-        imgObj.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = imgObj.naturalWidth || imgObj.width;
-          canvas.height = imgObj.naturalHeight || imgObj.height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(imgObj, 0, 0);
-          resolve(canvas.toDataURL('image/png'));
-        };
-        imgObj.onerror = () => {
-           // Fallback if CORS prevents crossOrigin load: remove crossOrigin and try again
-           // Note: if CORS fails, canvas.toDataURL will taint and throw, but we still try.
-           console.warn('[QuizAI] CORS failed for image, capturing may taint');
-           resolve(null);
-        };
-        imgObj.src = imgTarget.src;
-      });
-
-    } catch (e) {
-      console.warn('[QuizAI] captureBlockScreenshot error:', e);
-      return null;
-    }
-  }
-
-  function getType(b) {
-    // ── Fill-in-the-blank: "Enter answer here" inputs — most specific signal ─
-    const enterAnswerEl =
-      b.querySelector('input[aria-label="Enter answer here"]') ||
-      b.querySelector('textarea[aria-label="Enter answer here"]') ||
-      b.querySelector('input[placeholder*="Enter answer"]') ||
-      b.querySelector('textarea[placeholder*="Enter answer"]');
-    if (enterAnswerEl) return 'text';
-
-    // Checkbox question: has checkbox inputs
-    if (b.querySelector('input[type="checkbox"]')) return 'checkbox';
-
-    // Radio question: has radio inputs
-    if (b.querySelector('input[type="radio"]')) return 'radio';
-
-    // Text input question: real textarea (not Monaco code editor)
-    const textareas = [...b.querySelectorAll('textarea')];
-    const answerTextarea = textareas.find(ta => {
-      const cls = ta.className || '';
-      const aria = (ta.getAttribute('aria-label') || '').toLowerCase();
-      const isCodeEditor = cls.includes('inputarea') || aria.includes('editor') || ta.closest('.monaco-editor, .view-lines, [class*="CodeMirror"]');
-      return !isCodeEditor;
-    });
-    if (answerTextarea) return 'text';
-
-    // Text input with <input type="text">
-    if (b.querySelector('input[type="text"]')) return 'text';
-
-    return 'radio'; // default fallback for MCQ
-  }
-
-  function getQuestion(b) {
-    // 1. Standard Coursera question legend
-    const legend = b.querySelector('[data-testid="legend"]');
-    const cml = legend?.querySelector('.rc-CML');
-    const fromLegend = ((cml || legend || null)?.innerText || '').replace(/^\d+\.\s*/, '').replace(/\d+\s*points?\s*/gi, '').replace(/\s+/g, ' ').trim();
-    if (fromLegend) return fromLegend.slice(0, 1200);
-
-    // 2. New Coursera UI: question prompt is in an h3, a <p>, or a .rc-CML block
-    for (const sel of [
-      '[data-testid="question-prompt"]',
-      '[data-testid="prompt"]',
-      '.rc-CML',
-    ]) {
-      const el = b.querySelector(sel);
-      if (el) {
-        const txt = (el.innerText || '').replace(/\d+\s*points?\s*/gi, '').replace(/\s+/g, ' ').trim();
-        if (txt.length > 5) return txt.slice(0, 1200);
-      }
-    }
-
-    // 3. Fallback: first meaningful heading or paragraph in the block
-    for (const sel of ['h1','h2','h3','h4','h5','p']) {
-      const el = b.querySelector(sel);
-      if (el) {
-        const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
-        // Avoid picking up short noise or option text
-        if (txt.length > 10) return txt.slice(0, 1200);
-      }
-    }
-
-    // 4. Last resort: whole block text, first 300 chars
-    return (b.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-  }
-
-  function getOptions(b) {
-    // Helper: extract text from a label element (live DOM — innerText requires layout)
-    function extractLabelText(liveLabel) {
-      // First try reading Monaco code blocks inside the label (code-snippet options)
-      const codeLines = liveLabel.querySelectorAll('.view-lines .view-line');
-      if (codeLines.length > 0) {
-        // Monaco renders each line as a separate .view-line div containing spans
-        const codeText = [...codeLines].map(line =>
-          (line.innerText || line.textContent || '').replace(/\u00a0/g, ' ')
-        ).join('\n').trim();
-        if (codeText.length > 0) return codeText;
-      }
-
-      // For plain-text options: get live innerText minus the input's own value contribution
-      const live = (liveLabel.innerText || '').replace(/\s+/g, ' ').trim();
-      // Remove any leading radio/checkbox marker (sometimes "○" or "□" appears)
-      return live.replace(/^[○◉□■✓✗]\s*/, '').trim();
-    }
-
-    // 1. New Coursera UI (2024+): options in label.cds-checkboxAndRadio-label
-    const newOpts = b.querySelectorAll('label.cds-checkboxAndRadio-label');
-    if (newOpts.length >= 2) {
-      return [...newOpts].map(o => extractLabelText(o)).filter(t => t.length > 0);
-    }
-
-    // 2. Legacy Coursera UI: .rc-Option
-    const legacyOpts = b.querySelectorAll('.rc-Option');
-    if (legacyOpts.length >= 2) {
-      return [...legacyOpts].map(o => (o.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-    }
-
-    // 3. Generic label fallback (only labels wrapping a radio or checkbox)
-    const labels = [...b.querySelectorAll('label')].filter(l => {
-      const hasInput = l.querySelector('input[type="radio"], input[type="checkbox"]');
-      const txt = (l.innerText || '').replace(/\s+/g, ' ').trim();
-      return hasInput && txt.length > 0 && txt.length < 800;
-    });
-    if (labels.length >= 2) {
-      return labels.map(l => extractLabelText(l)).filter(t => t.length > 0);
-    }
-
-    return [];
-  }
 
   function clearBadge(b) {
     b.querySelectorAll('[data-cqs]').forEach(e => e.remove());
@@ -1534,154 +626,29 @@
     b.prepend(d);
   }
 
-  function showAnswer(block, result, options, type, aiName) {
-    clearBadge(block);
-    autoSelect(block, result, type);
-
-    // Highlight selected option rows
-    if (type !== 'text') {
-      const cls = result.answers.length > 1 ? 'cqs-glow-multi' : 'cqs-glow';
-      const targets = block.querySelectorAll('.rc-Option').length
-        ? block.querySelectorAll('.rc-Option')
-        : block.querySelectorAll('label');
-      [...targets].forEach((el, i) => {
-        if (result.answers.includes(String.fromCharCode(65 + i))) el.classList.add(cls);
-      });
-    }
-
-    const confColor = result.confidence >= 85 ? '#34d399' : result.confidence >= 65 ? '#fbbf24' : '#fc8181';
-    const confLabel = result.confidence >= 85 ? 'High' : result.confidence >= 65 ? 'Medium' : 'Low';
-
+  function showAnswer(q, result, aiName) {
+    clearBadge(q.block);
+    const add = (parent, cls, text) => {
+      const d = document.createElement('div');
+      d.className = cls;
+      if (text !== undefined) d.textContent = text;
+      parent.appendChild(d);
+      return d;
+    };
     const badge = document.createElement('div');
     badge.className = 'cqs-new-badge';
     badge.setAttribute('data-cqs', '1');
-
-    if (type === 'text') {
-      // Essay / reflection — show preview of typed answer
-      const preview = (result.suggestedText || result.reasoning || '').slice(0, 220);
-      badge.innerHTML = `
-        <div class="cqs-badge-header">
-          <div class="cqs-badge-ai-icon">🤖</div>
-          <div class="cqs-badge-ai-name">${aiName.toUpperCase()} — TYPED ANSWER</div>
-          <div class="cqs-badge-spacer"></div>
-          <div class="cqs-badge-conf-pill" style="color:${confColor};border-color:${confColor}22">
-            <div class="cqs-dot" style="background:${confColor}"></div>${result.confidence}% ${confLabel}
-          </div>
-        </div>
-        <div class="cqs-suggested-wrap">
-          <span class="cqs-suggested-label">ANSWER TYPED INTO BOX</span>
-          <div class="cqs-suggested-text">${preview}${preview.length === 220 ? '…' : ''}</div>
-        </div>`;
-    } else {
-      // MCQ / checkbox
-      const pills = result.answers.map(l => {
-        const idx = l.charCodeAt(0) - 65;
-        return `<div class="cqs-badge-pill"><b>${l}.</b> ${options[idx] || ''}</div>`;
-      }).join('');
-      const reasoning = result.reasoning
-        ? `<div class="cqs-badge-logic"><span>AI REASONING &nbsp;</span>${result.reasoning}</div>` : '';
-      badge.innerHTML = `
-        <div class="cqs-badge-header">
-          <div class="cqs-badge-ai-icon">🤖</div>
-          <div class="cqs-badge-ai-name">${aiName.toUpperCase()} — ${result.answers.length > 1 ? 'SELECT ALL MARKED' : 'BEST ANSWER'}</div>
-          <div class="cqs-badge-spacer"></div>
-          <div class="cqs-badge-conf-pill" style="color:${confColor};border-color:${confColor}22">
-            <div class="cqs-dot" style="background:${confColor}"></div>${result.confidence}% ${confLabel}
-          </div>
-        </div>
-        <div class="cqs-badge-options">${pills}</div>
-        ${reasoning}`;
-    }
-
-    block.prepend(badge);
-  }
-
-  function autoSelect(block, result, type) {
-    if (type === 'text') {
-      // Priority 1: "Enter answer here" — the specific fill-in-blank Coursera input
-      // Priority 2: Any other input[type="text"]
-      // Priority 3: Real textarea (excluding Monaco code editors)
-      // Priority 4: contenteditable (rich-text essay boxes)
-      const inp =
-        block.querySelector('input[aria-label="Enter answer here"]') ||
-        block.querySelector('textarea[aria-label="Enter answer here"]') ||
-        block.querySelector('input[placeholder*="Enter answer"]') ||
-        block.querySelector('input[type="text"]') ||
-        [...block.querySelectorAll('textarea')].find(ta => !ta.className.includes('inputarea') && !(ta.getAttribute('aria-label') || '').toLowerCase().includes('editor')) ||
-        block.querySelector('[contenteditable="true"]');
-
-      if (!inp) return;
-      const answer = result.suggestedText || result.reasoning || '';
-
-      if (inp.getAttribute('contenteditable') === 'true') {
-        // Contenteditable div (Coursera rich-text editors)
-        inp.focus();
-        inp.innerHTML = '';
-        document.execCommand('selectAll', false, null);
-        document.execCommand('insertText', false, answer);
-        inp.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: answer }));
-      } else {
-        // Standard input[type=text] or textarea
-        // Step 1: Focus the input
-        inp.focus();
-        inp.dispatchEvent(new Event('focus', { bubbles: true }));
-
-        // Step 2: Try execCommand('insertText') first — works best for React CDS inputs
-        inp.select?.(); // select any existing text
-        const inserted = document.execCommand('insertText', false, answer);
-
-        if (!inserted || !inp.value) {
-          // Step 3: Fallback — use React's internal value setter
-          const proto = inp instanceof HTMLTextAreaElement
-            ? HTMLTextAreaElement.prototype
-            : HTMLInputElement.prototype;
-          const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-          if (nativeSetter) {
-            nativeSetter.call(inp, answer);
-          } else {
-            inp.value = answer;
-          }
-        }
-
-        // Step 4: Fire React's synthetic event chain
-        inp.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: answer }));
-        inp.dispatchEvent(new Event('change', { bubbles: true }));
-        inp.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'End' }));
-        inp.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+    add(add(badge, 'cqs-badge-header'), 'cqs-badge-ai-name', `${aiName} suggests`);
+    const list = add(badge, 'cqs-badge-options');
+    if (q.type === 'text') add(list, 'cqs-badge-pill', result.text);
+    else {
+      for (const o of result.picked) {
+        add(list, 'cqs-badge-pill', `${o.letter}. ${o.text}`);
+        (o.input.closest('label') || o.input.parentElement)?.classList.add(result.picked.length > 1 ? 'cqs-glow-multi' : 'cqs-glow');
       }
-      return;
     }
-    // MCQ / checkbox — use the parent label as the click target (required for new Coursera UI)
-    const inputs = [...block.querySelectorAll('input[type="radio"],input[type="checkbox"]')];
-    result.answers.forEach(l => {
-      const inp = inputs[l.charCodeAt(0) - 65];
-      if (!inp) return;
-      if (inp.type === 'radio' || !inp.checked) {
-        // Find the actual label wrapper that Coursera expects you to click
-        const parentLabel = inp.closest('label') || inp.parentElement?.closest('label');
-        if (parentLabel) {
-          parentLabel.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-          parentLabel.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
-          parentLabel.click();
-        } else {
-          // Fallback: click the input directly
-          inp.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-          inp.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
-          inp.click();
-        }
-
-        // Ensure state updates in React if synthetic click wasn't captured
-        if (inp.type === 'checkbox' && !inp.checked) {
-            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'checked')?.set;
-            if (nativeSetter) {
-                nativeSetter.call(inp, true);
-            } else {
-                inp.checked = true;
-            }
-            inp.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-    });
+    if (q.failed.size) add(badge, 'cqs-badge-logic', 'A picture in this question could not be sent to the AI. Check this one with care.');
+    q.block.prepend(badge);
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -1719,15 +686,15 @@
         transition: all 0.2s ease; white-space: nowrap; display: flex; align-items: center; gap: 8px;
         color: #374151; background: #fff;
       }
-      #cqs-start-btn {
+      #cqs-toolbar #cqs-start-btn {
         background: #7c3aed !important; color: #ffffff !important; border: none !important;
         box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25);
       }
-      #cqs-start-btn:hover {
+      #cqs-toolbar #cqs-start-btn:hover {
         background: #6d28d9 !important;
         box-shadow: 0 6px 20px rgba(124, 58, 237, 0.35); transform: translateY(-1px);
       }
-      #cqs-start-btn svg { color: #ffffff !important; opacity: 0.9; }
+      #cqs-toolbar #cqs-start-btn svg { color: #ffffff !important; opacity: 0.9; }
 
       #cqs-stop-btn { background: transparent !important; color: #ef4444!important; border-color: rgba(239, 68, 68, 0.2)!important; }
       #cqs-stop-btn:hover { background: rgba(239, 68, 68, 0.05) !important; border-color: rgba(239, 68, 68, 0.4)!important; }
@@ -1809,56 +776,23 @@
   function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   // ════════════════════════════════════════════════════════════════════════════
-  //  MESSAGE LISTENER (for popup buttons)
+  //  MESSAGES
   // ════════════════════════════════════════════════════════════════════════════
   chrome.runtime.onMessage.addListener((msg, _, sendResponse) => {
-    if (msg.type === 'TRIGGER_START') {
-      startPipeline();
+    if (msg.type === 'AI_PROGRESS' || msg.type === 'AI_RESULT') {
+      if (activeTask && msg.taskId === activeTask.taskId) activeTask.onMessage(msg);
+    } else if (msg.type === 'TRIGGER_SOLVE_ALL') {
+      runQuiz(null);
+      sendResponse({ ok: true });
+    } else if (msg.type === 'TRIGGER_START') {
+      startQueue();
       sendResponse({ ok: true });
     }
-
-    if (msg.type === 'TRIGGER_SOLVE_ALL') {
-      // "Answer This Quiz Only" — click Start/Resume, wait for questions, solve, then submit
-      (async () => {
-        setStatus('Opening quiz...');
-        await clickStartButton();
-
-        setStatus('Waiting for questions...');
-        await waitFor(() => findBlocks().length > 0, 12000);
-        await delay(600);
-
-        setStatus('Answering questions...');
-        let success = await solveWithWebUI();
-
-        // Automatic Fallback to Claude if ChatGPT fails or times out
-        if (!success) {
-          setStatus(`⚠ Failed with preferred AI. Falling back to Claude...`);
-          await delay(2000);
-          success = await solveWithWebUI('claude');
-        }
-
-        setStatus('Checking honor pledge...');
-        await checkHonorCode();
-        await delay(600);
-
-        setStatus('Submitting...');
-        const submitted = await submitQuiz();
-        setStatus(submitted ? '✅ Submitted!' : '⚠ Submit button not found — check manually');
-      })();
-      sendResponse({ ok: true });
-    }
-
-    if (msg.type === 'TOGGLE_ENABLED') {
-      // handled silently
-    }
-    return true;
   });
 
-  // ─── Run ──────────────────────────────────────────────────────────────────
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => setTimeout(init, 1200));
   } else {
     setTimeout(init, 1200);
   }
-
 })();
