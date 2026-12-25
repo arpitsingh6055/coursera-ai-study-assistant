@@ -146,14 +146,22 @@
     if (run || location.href !== here) return;
     const a = X.assignment();
     const queue = await getQueue();
+    // On the list, the assignment opens its form and drafts once by itself, as a quiz does.
+    const listed = queue?.phase === 'fill' && new URL(queue.urls[queue.index]).pathname.includes(`/peer/${assignmentId()}/`);
     if (!a.parts.length) {
       await rememberInstructions(a.intro);
       const form = /\/peer\/[^/]+\/[^/]+\/?$/.test(location.pathname) && location.pathname.replace(/\/?$/, '/submit');
+      if (listed && form) { location.href = form; return; }
       return QuizPanel.show({
         state: 'instructions', heading: 'Instructions read', detail: 'Open the tab where you hand in your work to draft it.',
         lines: a.images.length ? [`${many(a.images.length, 'picture')} on this page cannot be kept. Describe what matters in your notes.`] : [],
         actions: [form && { id: 'form', label: 'Open my submission', main: true, run: () => { location.href = form; } }, ...queueActions(queue)].filter(Boolean),
       });
+    }
+    if (listed) {
+      await setQueue({ ...queue, phase: 'review' });
+      const empty = p => p.type === 'text' && !ownText(p.els[0]);
+      if (a.parts.some(empty)) return draftAssignment();
     }
     const known = await rememberedInstructions();
     QuizPanel.show({
@@ -188,7 +196,11 @@
       const result = parts.length ? await suggest(job, parts, intro, about) : { answers: {}, name: '' };
       await finish(parts, result, 'Use it to plan, then write your own. ' + RULE, [
         { id: 'answer', label: 'Draft again', run: draftAssignment }, ...queueActions(await getQueue()),
-      ], links ? [`${many(links, 'link')} for you to add yourself.`] : []);
+      ], [
+        'This is a draft and nothing has been submitted. Replace every [YOUR ...], put it in your own words, then submit it yourself.',
+        'Coursera may show a notice that text was pasted.',
+        links && `${many(links, 'link')} for you to add yourself.`,
+      ], true);
     });
   }
 
@@ -424,13 +436,19 @@
   }
 
   /** 'filled', 'kept' when the box holds the person's own words, or 'failed'. */
-  function fillText(box, text) {
+  async function fillText(box, text) {
     const now = () => ownText(box);
     if (plain(now()) && plain(now()) !== plain(filledByUs.get(box) || '')) return 'kept';
     box.focus({ preventScroll: true });
     if (box.isContentEditable) {
       getSelection().selectAllChildren(box);
-      document.execCommand('insertText', false, text);
+      await delay(300); // the editor follows the selection a moment later
+      // Coursera's editor keeps its own copy of the text and crashes when the page is changed under it, so it gets a normal paste.
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      const taken = !box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      if (!taken && !box.matches('[data-slate-editor]')) document.execCommand('insertText', false, text);
+      await until(() => plain(now()) === plain(text), 2000);
     } else {
       // React notices a value only when it is set through the element's own setter.
       const proto = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -480,7 +498,7 @@
         saveButton(answer.file), copyButton(answer.file.content),
       ];
     } else {
-      const state = q.type === 'text' ? fillText(q.els[0], answer.text) : 'failed';
+      const state = q.type === 'text' ? await fillText(q.els[0], answer.text) : 'failed';
       done = state === 'filled';
       const why = q.type === 'code' ? 'Copy the code into the editor yourself.' : state === 'kept' ? 'You already wrote something here, so it was left alone.' : 'This box could not be filled in. Copy the text yourself.';
       body = [h('div', { class: 'csa-text' }, answer.text), !done && h('p', { class: 'csa-meta csa-open' }, why), !done && copyButton(answer.text)];
@@ -496,7 +514,7 @@
     return done && !gaps && !missing;
   }
 
-  async function finish(questions, { answers, name, unconfirmed }, detail, actions, lines = []) {
+  async function finish(questions, { answers, name, unconfirmed }, detail, actions, lines = [], notes = false) {
     const sheet = [];
     for (const [i, q] of questions.entries()) {
       const done = await place(q, answers[i], name);
@@ -507,7 +525,7 @@
     QuizPanel.show({
       state: 'done',
       heading: open ? `${sheet.length - open} filled in, ${open} ${open === 1 ? 'needs' : 'need'} you` : `All ${sheet.length} filled in`,
-      detail, sheet, actions,
+      detail, sheet, actions, notes,
       lines: [...lines, unconfirmed && 'Longer thinking could not be confirmed.'].filter(Boolean),
     });
   }

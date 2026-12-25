@@ -20,13 +20,13 @@ A panel appears on Coursera quiz and assignment pages.
 
 **Quiz:** choose the AI and click **Suggest answers**. Yellow boxes in the panel are filled in, dashed ones need you. Click a number to go to that question. Check everything, then submit the quiz yourself.
 
-**All graded work:** on a course page, click **Go through graded work**. It opens each unfinished quiz, assignment and classmate review from your Grades page, one at a time. You submit each one yourself.
+**All graded work:** on a course page, click **Go through graded work**. It opens each unfinished quiz, assignment and classmate review from your Grades page, one at a time. For an assignment it also writes the draft into the empty boxes. You finish and submit each one yourself.
 
 **Classmate reviews:** the panel lists the criteria and comments you still have to fill in and jumps to each one. You read the work, choose the scores and write the comments. Your classmate's work is not sent to an AI.
 
 **Assignment:** open the instructions tab first, then the tab where you hand in your work. Add your own notes and click **Write a draft**.
 
-- Text parts are filled in. Anything you already wrote is left alone.
+- Text parts are filled in. Anything you already wrote is left alone. Coursera may show a notice that the text was pasted.
 - A part that wants a text-type file (txt, md, csv, code and similar) gets a draft you can download, check and upload.
 - A part that wants a PDF, Word file or similar gets a plain text draft to finish in an editor.
 - Photos, screenshots, recordings and links are left to you.
