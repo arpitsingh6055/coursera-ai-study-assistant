@@ -1,68 +1,23 @@
-# Coursera AI Study Assistant
+# Study Assistant website
 
-Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own browser tab, and shows suggestions for you to review. No API key needed.
+The website for [Coursera AI Study Assistant](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev), a Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own tab, and shows suggestions for you to check.
 
-Coursera's honor code box warns that submitting work made with AI may lead to course failure or a closed account. Use the suggestions to study and check yourself.
+| Branch | What it holds |
+|---|---|
+| `main` | This website |
+| [`dev`](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev) | The extension, its tests and its guide |
 
-It fills in the suggestions and then stops. It never ticks the honor pledge, never uploads a file and never submits. AI answers can be wrong, so check each one, and follow your course's rules on AI help.
+**To install the extension**, [download the `dev` branch](https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip), unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the folder.
 
-## Install
+Coursera warns that submitting work created with AI tools may result in course failure or account deactivation. Use the suggestions to study and check yourself.
 
-1. Download this repository (Code, then Download ZIP) and unzip it, or clone it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the folder that contains `manifest.json`.
-4. Sign in to the AI you want to use: [ChatGPT](https://chatgpt.com/), [Claude](https://claude.ai/) or [Gemini](https://gemini.google.com/).
-5. Reload any Coursera tab that was already open.
+## Work on the site
 
-## Use
-
-A panel appears on Coursera quiz and assignment pages.
-
-**Quiz:** choose the AI and click **Suggest answers**. Yellow boxes in the panel are filled in, dashed ones need you. Click a number to go to that question. Check everything, then submit the quiz yourself.
-
-**All quizzes:** on a course page, click **Go through all quizzes**. It opens your unfinished quizzes one at a time and waits for you to submit each one.
-
-**Assignment:** open the instructions tab first, then the tab where you hand in your work. Add your own notes and click **Write a draft**.
-
-- Text parts are filled in. Anything you already wrote is left alone.
-- A part that wants a text-type file (txt, md, csv, code and similar) gets a draft you can download, check and upload.
-- A part that wants a PDF, Word file or similar gets a plain text draft to finish in an editor.
-- Photos, screenshots, recordings and links are left to you.
-- The AI marks what only you can know as `[YOUR ...]`.
-
-Click the extension icon to choose a second AI to ask if the first fails, or longer thinking where the site offers it. The exact model is the one your account uses for new chats.
-
-## Pictures
-
-Every picture in a question or option is attached and named, so the AI knows where it belongs. More than ten pictures are split over several messages. If a picture cannot be read, the question gets a warning.
-
-## Audio and video
-
-If a recording has captions, its words are sent as text to any AI. An audio file without captions (mp3, wav or m4a, up to 5 MB) is attached only when you choose Gemini. A video without captions gets a warning.
-
-## How it stays reliable
-
-- Opens a new AI tab in the background and leaves your own chats alone.
-- Sends only if the complete text and every readable picture are in the message box.
-- Accepts only the answer that belongs to this quiz.
-- Leaves a question blank, with a note, when the answer is missing or unclear.
-
-If something fails, the AI tab stays open so you can see why.
-
-## Privacy
-
-Questions, assignment text, your notes and pictures go to the AI site you choose, through your own account, and appear in your chat history there. Your settings stay in your browser. There is no other server.
-
-## Files
+Plain HTML, CSS and JavaScript, with no build step. Run `python -m http.server` here and open `http://localhost:8000`. Any static host can serve the folder as it is.
 
 | File | Job |
 |---|---|
-| `content.js` | Quiz and assignment steps, quiz list, filling in |
-| `extract.js` | Finds and reads questions, checks answers |
-| `panel.js`, `ui.css`, `page.css` | The panel and its look |
-| `ai_bridge.js` | Works the ChatGPT, Claude and Gemini pages |
-| `background.js` | Opens the AI tab and passes the task and answer |
-| `settings.js`, `popup.*`, `options.*` | Your choice of AI |
-| `tests/e2e.mjs` | Runs the real extension on stand-in pages |
-
-Run the test with `node tests/e2e.mjs`. It needs Node 22 or later and Google Chrome.
+| `index.html`, `privacy.html` | The two pages |
+| `assets/site.css`, `assets/site.js` | The look, and the animated demo |
+| `assets/screens/` | Real screens of version 8.1.0 on sample pages |
+| `assets/fonts/` | Inter and Instrument Serif, with their licenses |
