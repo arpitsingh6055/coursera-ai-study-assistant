@@ -139,6 +139,16 @@ B. <b>[image Q2-2]</b></pre></div>
   scroll();
   const links = $$('.links a:not(.btn)');
   watch($$('main > section, main > header'), e => { if (e.isIntersecting) links.forEach(l => { const on = l.hash === '#' + e.target.id; l.classList.toggle('on', on); on ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); }); }, { rootMargin: '-45% 0px -50% 0px' });
+  const menu = $('.menu');
+  document.addEventListener('click', e => { if (menu.open && (!menu.contains(e.target) || e.target.closest('.menu a'))) menu.open = false; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; $('summary', menu).focus(); } });
+  const useBrowser = name => {
+    $$('[data-browser]').forEach(b => b.setAttribute('aria-pressed', b.dataset.browser === name));
+    $$('.ext-url').forEach(u => { u.textContent = name + '://extensions'; });
+    $('[data-copy]').dataset.copy = name + '://extensions';
+  };
+  $$('[data-browser]').forEach(b => { b.onclick = () => useBrowser(b.dataset.browser); });
+  if (navigator.userAgent.includes('Edg/')) useBrowser('edge');
   $$('[data-copy]').forEach(b => b.onclick = async () => {
     const t = $('em', b);
     try { await navigator.clipboard.writeText(b.dataset.copy); t.textContent = 'Copied'; } catch { t.textContent = 'Select and copy it'; }

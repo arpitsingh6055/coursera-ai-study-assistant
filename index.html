@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Study Assistant: a second opinion on every Coursera question</title>
-  <meta name="description" content="A free Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own account, and puts suggestions beside each question for you to check.">
+  <meta name="description" content="A free Chrome and Edge extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own account, and puts suggestions beside each question for you to check.">
   <meta property="og:title" content="Study Assistant: a second opinion on every question">
   <meta property="og:description" content="Suggestions beside each Coursera question, from the AI you already use. You check them and you submit.">
   <meta property="og:type" content="website">
@@ -40,6 +40,7 @@
 <nav class="nav" aria-label="Main">
   <div class="wrap">
     <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="30" height="30">Study Assistant</a>
+    <details class="menu"><summary aria-label="Menu"><i></i><i></i></summary><div><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#reads">What it reads</a><a href="#limits">Where it stops</a><a href="#privacy">Privacy</a><a href="#questions">Good to know</a></div></details>
     <div class="links">
       <a href="#how">How it works</a><a href="#demo">Demo</a><a href="#reads">What it reads</a><a href="#limits">Where it stops</a><a href="#privacy">Privacy</a>
       <a class="btn primary small" href="#install">Get the extension</a>
@@ -56,7 +57,7 @@
       <h1>A second opinion on <em>every question.</em></h1>
       <p class="lead">Study Assistant reads your Coursera quiz or assignment, asks the AI you already use, and puts a suggestion beside each question. You check it against what you know.</p>
       <div class="cta">
-        <a class="btn primary" href="#install">Get it free for Chrome</a>
+        <a class="btn primary" href="#install">Get it free for Chrome and Edge</a>
         <a class="btn ghost" href="#demo">See how it works</a>
       </div>
       <p class="fine">Free. No API key. You review and submit everything yourself.</p>
@@ -186,22 +187,40 @@
 </section>
 
 <section id="install" class="install">
-  <div class="wrap install-grid">
-    <div class="reveal">
-      <h2>Ready in <em>four steps.</em></h2>
-      <p class="lead">It isn’t in the Chrome Web Store, so you load it from a folder. Chrome shows a developer mode notice. That is expected.</p>
-      <p class="known"><b>Known problem.</b> In live tests of 8.1.0, Claude and Gemini both filled in a practice quiz, but Gemini’s answer was sometimes missed. Version 8.1.1 has a fix that has not been tried live yet. Choosing a backup AI helps.</p>
-      <div class="cta">
-        <a class="btn mark" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip"><svg><use href="#i-down"/></svg>Download from GitHub</a>
-        <a class="btn line" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev">View the code</a>
+  <div class="wrap">
+    <div class="install-top reveal">
+      <div>
+        <h2>Ready in <em>four steps.</em></h2>
+        <p class="lead">It isn’t in an extension store, so you load it from a folder. Your browser shows a developer mode notice. That is expected.</p>
+      </div>
+      <div class="seg dark" role="group" aria-label="Your browser">
+        <button type="button" data-browser="chrome" aria-pressed="true">Chrome</button><button type="button" data-browser="edge" aria-pressed="false">Edge</button>
       </div>
     </div>
     <ol class="steps4">
-      <li class="reveal"><b>Unzip the download</b><span>Keep the folder somewhere permanent. Chrome loads the extension from it.</span></li>
-      <li class="reveal"><b>Open the extensions page</b><span>Paste <button type="button" class="copy" data-copy="chrome://extensions"><code>chrome://extensions</code><em>Copy</em></button> into the address bar and turn on Developer mode.</span></li>
-      <li class="reveal"><b>Click Load unpacked</b><span>Choose the folder that contains <code>manifest.json</code>.</span></li>
-      <li class="reveal"><b>Sign in to your AI</b><span>Open ChatGPT, Claude or Gemini once, then reload any Coursera tab that was already open.</span></li>
+      <li class="reveal">
+        <div class="pic" aria-hidden="true"><div class="folder"><svg viewBox="0 0 64 48"><path d="M3 8a4 4 0 0 1 4-4h15l6 7h29a4 4 0 0 1 4 4v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/></svg><span>coursera-ai-study-assistant-dev</span></div></div>
+        <b>Download and unzip</b><p>Keep the folder somewhere permanent. The browser loads the extension from it.</p>
+        <a class="btn mark small" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip"><svg><use href="#i-down"/></svg>Download from GitHub</a>
+      </li>
+      <li class="reveal">
+        <div class="pic" aria-hidden="true"><div class="mini"><div class="addr"><span class="ext-url">chrome://extensions</span></div><div class="devrow">Developer mode<i class="switch"></i></div></div></div>
+        <b>Turn on Developer mode</b><p>Open this page in a new tab, then flip the switch.</p>
+        <button type="button" class="copy" data-copy="chrome://extensions"><code class="ext-url">chrome://extensions</code><em aria-live="polite">Copy</em></button>
+      </li>
+      <li class="reveal">
+        <div class="pic" aria-hidden="true"><div class="mini"><div class="unp">Load unpacked</div><div class="pickrow"><svg viewBox="0 0 64 48"><path d="M3 8a4 4 0 0 1 4-4h15l6 7h29a4 4 0 0 1 4 4v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/></svg>…assistant-dev</div></div></div>
+        <b>Click Load unpacked</b><p>Choose the folder that contains <code>manifest.json</code>.</p>
+      </li>
+      <li class="reveal">
+        <div class="pic" aria-hidden="true"><div class="mini tiny"><div class="t"><img src="assets/icon.png" alt="">Study Assistant</div><strong>4 questions</strong><div class="unp dk">Suggest answers</div></div></div>
+        <b>Sign in and open a quiz</b><p>Sign in to ChatGPT, Claude or Gemini once. Reload any Coursera tab that was already open.</p>
+      </li>
     </ol>
+    <div class="install-foot reveal">
+      <p class="known"><b>Known problem.</b> In live tests of 8.1.0, Claude and Gemini both filled in a practice quiz, but Gemini’s answer was sometimes missed. Version 8.1.1 has a fix that has not been tried live yet. Choosing a backup AI helps.</p>
+      <a class="btn line" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev">View the code</a>
+    </div>
   </div>
 </section>
 
