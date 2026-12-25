@@ -5,6 +5,8 @@
 
   const { h, SERVICES } = QuizSettings;
   const X = QuizExtract;
+  // From the honor code box Coursera shows above Submit, on practice quizzes too.
+  const RULE = 'Coursera may fail or close accounts for submitting work made with AI.';
   const PICTURES_PER_MESSAGE = 10; // the smallest limit commonly reported among the three sites
 
   const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -97,7 +99,7 @@
       const latest = await getQueue();
       const active = queue && latest ? { ...latest, phase: 'review' } : null;
       if (active) await setQueue(active);
-      await finish(questions, result, 'Check each one, then submit the quiz yourself.', [
+      await finish(questions, result, 'Check each one against what you know. ' + RULE, [
         ...queueActions(active).map((a, i) => ({ ...a, main: i === 0 && a.id === 'next' })),
         { id: 'answer', label: 'Suggest again', run: () => answerQuiz(active) },
       ]);
@@ -180,7 +182,7 @@
       const parts = a.parts.filter(p => p.type !== 'link');
       const links = a.parts.length - parts.length;
       const result = parts.length ? await suggest(job, parts, intro, about) : { answers: {}, name: '' };
-      await finish(parts, result, 'Replace every [YOUR ...] and make it your own before you hand it in.', [
+      await finish(parts, result, 'Use it to plan, then write your own. ' + RULE, [
         { id: 'answer', label: 'Draft again', run: draftAssignment },
       ], links ? [`${many(links, 'link')} for you to add yourself.`] : []);
     });
@@ -364,7 +366,13 @@
 
   /** 'filled', 'kept' when the box holds the person's own words, or 'failed'. */
   function fillText(box, text) {
-    const now = () => (box.isContentEditable ? box.innerText : box.value);
+    const now = () => {
+      if (!box.isContentEditable) return box.value;
+      // Coursera's editor keeps its grey hint inside the box; that is not something the person wrote.
+      const copy = box.cloneNode(true);
+      copy.querySelectorAll('[data-slate-placeholder], [contenteditable="false"]').forEach(e => e.remove());
+      return copy.textContent;
+    };
     if (plain(now()) && plain(now()) !== plain(filledByUs.get(box) || '')) return 'kept';
     box.focus({ preventScroll: true });
     if (box.isContentEditable) {
