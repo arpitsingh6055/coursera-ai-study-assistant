@@ -14,6 +14,8 @@ It fills in the suggestions and then stops. It never ticks the honor pledge, nev
 4. Sign in to the AI you want to use: [ChatGPT](https://chatgpt.com/), [Claude](https://claude.ai/) or [Gemini](https://gemini.google.com/).
 5. Reload any Coursera tab that was already open.
 
+When the files in the folder are updated, the extension reloads itself the next time you open or refresh a Coursera page. Keep Developer mode on for this.
+
 ## Use
 
 A panel appears on Coursera quiz and assignment pages.

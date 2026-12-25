@@ -77,11 +77,24 @@ async function fetchFile(url, wanted) {
   return { dataUrl: `data:${type.split(';')[0]};base64,${btoa(binary)}` };
 }
 
+/**
+ * A folder loaded with "Load unpacked" keeps running its old copy after the files change. This reloads it when the
+ * folder holds another version, but never while an AI is working on something.
+ */
+async function checkVersion() {
+  const onDisk = await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+  if (!onDisk?.version || onDisk.version === chrome.runtime.getManifest().version) return {};
+  if (Object.keys(await chrome.storage.session.get(null)).some(k => k.startsWith('task:'))) return {};
+  setTimeout(() => chrome.runtime.reload(), 200);
+  return { updating: onDisk.version };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const tab = sender.tab;
   if (!tab) return false;
   const work = {
     ASK_AI: () => askAi(message, tab),
+    CHECK_VERSION: checkVersion,
     CANCEL_AI: () => cancel(message.taskId),
     FETCH_IMAGE: () => fetchFile(message.url, /^image\//),
     FETCH_MEDIA: () => fetchFile(message.url, /^(audio\/|text\/(vtt|plain))/),
