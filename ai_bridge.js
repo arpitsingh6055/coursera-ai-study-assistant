@@ -617,7 +617,7 @@
   function fileFromDataUrl(item, index) {
     const dataUrl = item && typeof item.dataUrl === 'string' ? item.dataUrl : '';
     const m = /^data:([^;,]+);base64,(.+)$/s.exec(dataUrl);
-    if (!m) throw new Error(`Picture ${index + 1} could not be read. Nothing was sent.`);
+    if (!m) throw new Error(`File ${index + 1} could not be read. Nothing was sent.`);
     const mime = m[1];
     const bin = atob(m[2]);
     const bytes = new Uint8Array(bin.length);
@@ -626,7 +626,7 @@
     return new File([bytes], name, { type: mime });
   }
 
-  function imageFileInput(form) {
+  function imageFileInput(form, audio) {
     const candidates = [...form.querySelectorAll('input[type="file"]')];
     if (site.extraFileInputSelector) {
       for (const el of document.querySelectorAll(site.extraFileInputSelector)) {
@@ -636,6 +636,7 @@
     return (
       candidates.find(input => {
         const accept = (input.accept || '').toLowerCase();
+        if (audio) return !accept.trim() || accept.includes('audio/') || accept.includes('.mp3') || accept.includes('*/*');
         return !accept.trim() || accept.includes('image/') || accept.includes('.png') || accept.includes('*/*');
       }) || null
     );
@@ -663,7 +664,7 @@
     if (typeof DT !== 'function') {
       throw new Error(`${site.name} does not support DataTransfer here, so the images could not be attached. Nothing was sent.`);
     }
-    const input = imageFileInput(form);
+    const input = imageFileInput(form, files.some(f => f.type.startsWith('audio/')));
     const dt = new DT();
     for (const f of files) dt.items.add(f);
     if (input) {

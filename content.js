@@ -170,7 +170,7 @@
       const a = X.assignment();
       const known = await rememberedInstructions();
       const notes = QuizPanel.notes();
-      const about = { images: a.images, unseen: a.unseen, text: a.intro };
+      const about = { images: a.images, media: a.media, unseen: a.unseen, text: a.intro };
       const intro = [
         'Write a first draft of the assignment below. The student will check, correct and finish it before handing it in.',
         'Never invent personal experience, results, measurements, data, quotes or sources. Where only the student can know something, write [YOUR ...] and say what belongs there.',
@@ -219,26 +219,34 @@
     run.cancel?.();
   }
 
-  /** Splits the questions so that no message carries more pictures than the sites take. */
-  function batches(questions, extra) {
+  // Google lists audio uploads for every Gemini plan. ChatGPT limits them to paid plans, and nothing was found for Claude.
+  const HEARS_AUDIO = 'gemini';
+
+  /** Splits the questions so that no message carries more files than the sites take. */
+  function batches(questions, extra, own) {
     const out = [[]];
     let pictures = extra;
-    questions.forEach((q, i) => {
-      if (out.at(-1).length && pictures + q.images.length > PICTURES_PER_MESSAGE) {
+    questions.forEach((_, i) => {
+      if (out.at(-1).length && pictures + own[i].length > PICTURES_PER_MESSAGE) {
         out.push([]);
         pictures = extra;
       }
       out.at(-1).push(i);
-      pictures += q.images.length;
+      pictures += own[i].length;
     });
     return out;
   }
 
   const KIND = { radio: '[SINGLE-CHOICE]', checkbox: '[MULTI-SELECT]', text: '[TEXT]', code: '[CODE]', other: '[TEXT]' };
 
-  function buildPrompt(questions, batch, intro, about) {
-    const named = (t, prefix, failed) =>
-      t.replace(/\[image (\d+)/g, (_, n) => (failed.has(Number(n)) ? '[picture that could not be sent' : `[image ${prefix}-${n}`));
+  function buildPrompt(questions, batch, intro, about, service) {
+    const recording = (item, prefix, kind, n) => {
+      const heard = item.heard[n - 1];
+      if (heard.words) return `[${kind} ${n}, what is said: ${heard.words}]`;
+      return heard.file && service === HEARS_AUDIO ? `[${kind}: attached file ${heard.file.name}]` : `[${kind} that could not be sent]`;
+    };
+    const named = (t, prefix, item) =>
+      t.replace(/\[(audio|video) (\d+)\]/g, (_, kind, n) => recording(item, prefix, kind, Number(n))).replace(/\[image (\d+)/g, (_, n) => (item.failed.has(Number(n)) ? '[picture that could not be sent' : `[image ${prefix}-${n}`));
     const lines = [...intro];
     const has = type => batch.some(i => questions[i].type === type);
     if (has('code')) lines.push('[CODE]: only the code, as one string.');
@@ -249,11 +257,11 @@
       'Pictures are attached. "[image Q2-1]" means the attached file named Q2-1. A question may refer to a picture of an earlier question.',
       'Reply with one ```json code block and nothing else, in this form:',
       `{"answers": [{"q": 1, "a": ["A"]}, {"q": 2, "a": ["text"]}${has('file') ? ', {"q": 3, "file": {"name": "report.txt", "content": "..."}}, {"q": 4, "file": null, "note": "..."}' : ''}]}`, '');
-    if (about?.text) lines.push('ASSIGNMENT', named(about.text, 'P', about.failed), '');
+    if (about?.text) lines.push('ASSIGNMENT', named(about.text, 'P', about), '');
     for (const i of batch) {
       const q = questions[i];
-      lines.push(`Q${i + 1} ${q.type === 'file' ? `[FILE: ${q.file.make.map(e => '.' + e).join(' ')}]` : KIND[q.type]}`, named(q.text, `Q${i + 1}`, q.failed));
-      for (const o of q.options) lines.push(`${o.letter}. ${named(o.text, `Q${i + 1}`, q.failed).replace(/\n/g, '\n   ')}`);
+      lines.push(`Q${i + 1} ${q.type === 'file' ? `[FILE: ${q.file.make.map(e => '.' + e).join(' ')}]` : KIND[q.type]}`, named(q.text, `Q${i + 1}`, q));
+      for (const o of q.options) lines.push(`${o.letter}. ${named(o.text, `Q${i + 1}`, q).replace(/\n/g, '\n   ')}`);
       lines.push('');
     }
     return lines.join('\n').trim();
@@ -266,6 +274,14 @@
       const dataUrl = await X.imageData(el);
       if (dataUrl) files.push({ name: `${prefix}-${n + 1}.png`, dataUrl });
       else item.failed.add(n + 1);
+    }
+    item.heard = [];
+    for (const [n, el] of (item.media || []).entries()) {
+      const words = await X.captions(el);
+      const audio = words ? null : await X.audioData(el);
+      const file = audio && { name: `${prefix}-audio${n + 1}.${audio.ext}`, dataUrl: audio.dataUrl, audio: true };
+      item.heard.push({ words, file });
+      if (file) files.push(file);
     }
     return files;
   }
@@ -280,20 +296,21 @@
 
     const choice = await QuizSettings.load();
     const services = [choice.service, ...(choice.backup === 'none' ? [] : [choice.backup])];
-    const groups = batches(questions, shared.length);
+    const groups = batches(questions, shared.length, own);
     const answers = {}, names = new Set(), problems = [];
     let unconfirmed = false;
     for (const [g, batch] of groups.entries()) {
-      const prompt = buildPrompt(questions, batch, intro, about);
-      const images = [...shared, ...batch.flatMap(i => own[i])];
+      const files = [...shared, ...batch.flatMap(i => own[i])];
       const part = groups.length > 1 ? `Message ${g + 1} of ${groups.length}` : undefined;
       let problem = '', got = null;
       for (const service of services) {
         try {
-          const reply = await ask(job, service, choice.thinking, prompt, images, part);
+          const prompt = buildPrompt(questions, batch, intro, about, service);
+          const reply = await ask(job, service, choice.thinking, prompt, files.filter(f => !f.audio || service === HEARS_AUDIO), part);
           got = X.parseAnswers(reply.text);
           if (got) {
             names.add(SERVICES[service]);
+            for (const i of batch) questions[i].unheard = questions[i].heard.filter(m => !m.words && !(m.file && service === HEARS_AUDIO));
             if (choice.thinking && reply.thinking !== 'verified') unconfirmed = true;
             break;
           }
@@ -434,11 +451,12 @@
     }
     const gaps = ((answer.text || answer.file?.content || '').match(/\[YOUR\b/g) || []).length;
     const sent = q.images.length - q.failed.size;
-    const missing = q.failed.size + q.unseen;
+    const missing = q.failed.size + q.unseen + (q.unheard || []).length;
     q.block.append(h('div', { class: 'csa-note', 'data-cqs': '1' },
       h('span', { class: 'csa-from' }, from + (sent ? `, sent with ${many(sent, 'picture')}` : '')), body,
       gaps > 0 && h('p', { class: 'csa-meta csa-open' }, `${many(gaps, 'place')} marked [YOUR ...] for you to complete.`),
-      missing > 0 && h('p', { class: 'csa-meta csa-open' }, 'Something in this question, such as a picture or video, could not be sent. Check this one with care.')));
+      missing > 0 && h('p', { class: 'csa-meta csa-open' }, 'Something in this question, such as a picture, audio or video, could not be sent. Check this one with care.' +
+        ((q.unheard || []).some(m => m.file) ? ' Gemini can listen to this recording.' : ''))));
     return done && !gaps && !missing;
   }
 

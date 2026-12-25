@@ -53,12 +53,17 @@
       const tex = texOf(node);
       if (tex !== null) { out += `$${tex.trim()}$`; return; }
       if (node.matches(SKIP) && !(node.matches('button') && node.querySelector('img'))) return; // Coursera wraps zoomable pictures in a button
-      if (getComputedStyle(node).display === 'none') return;
+      if (getComputedStyle(node).display === 'none' && node.tagName !== 'AUDIO') return; // players with their own buttons hide the audio element
       if (node.matches('.monaco-editor, .view-lines')) { newline(); out += editorText(node); newline(); return; }
 
       const tag = node.tagName.toUpperCase();
       if (tag === 'BR') { out += '\n'; return; }
       if (tag === 'IMG' || tag === 'CANVAS' || tag === 'SVG') { picture(node); return; }
+      if (tag === 'AUDIO' || (tag === 'VIDEO' && pictureSize(node) >= MIN_IMAGE)) {
+        images.media = [...(images.media || []), node];
+        out += ` [${tag.toLowerCase()} ${images.media.length}] `;
+        return;
+      }
       if (node.matches(MEDIA)) {
         if (pictureSize(node) >= MIN_IMAGE) {
           images.unseen = (images.unseen || 0) + 1;
@@ -208,7 +213,7 @@
       input,
       text: read(labels[i], images, el => el !== labels[i] && labels.includes(el)) || '[empty option]',
     })) : [];
-    const q = { block, type, els, text: [...above, text].filter(Boolean).join('\n'), options, images, unseen: images.unseen || 0 };
+    const q = { block, type, els, text: [...above, text].filter(Boolean).join('\n'), options, images, media: images.media || [], unseen: images.unseen || 0 };
     if (type === 'file') q.file = fileRule(els[0], q.text);
     return q;
   }
@@ -244,7 +249,7 @@
     const links = [...root.querySelectorAll('a[href]')]
       .filter(a => !a.closest(IGNORE) && (a.hasAttribute('download') || /\.(csv|tsv|xlsx?|docx?|pdf|pptx?|zip|ipynb|txt|json|py|r)(\?|$)/i.test(a.href)))
       .map(a => a.innerText.trim() || a.href.split('/').pop().split('?')[0]);
-    return { intro, images, unseen: images.unseen || 0, parts, links: [...new Set(links)] };
+    return { intro, images, media: images.media || [], unseen: images.unseen || 0, parts, links: [...new Set(links)] };
   }
 
   const loadImage = (src, cors) => new Promise((resolve, reject) => {
@@ -291,6 +296,55 @@
       return draw(img, img.naturalWidth || 800, img.naturalHeight || 600);
     } catch (e) {
       console.warn('[QuizAI] image could not be read:', e);
+      return null;
+    }
+  }
+
+  // ─── Audio and video ───────────────────────────────────────────────────────
+  const reachable = async url => {
+    const direct = await fetch(url).catch(() => null);
+    if (direct?.ok) return { text: () => direct.clone().text(), type: direct.headers.get('content-type') || '', blob: () => direct.blob() };
+    const got = await chrome.runtime.sendMessage({ type: 'FETCH_MEDIA', url }).catch(() => null);
+    if (!got?.dataUrl) return null;
+    const copy = await fetch(got.dataUrl);
+    return { text: () => copy.clone().text(), type: got.dataUrl.slice(5).split(';')[0], blob: () => copy.blob() };
+  };
+
+  /** The spoken words, from the captions that belong to the recording, or ''. */
+  async function captions(el) {
+    const tracks = [...el.querySelectorAll('track')].filter(t => ['captions', 'subtitles'].includes(t.kind) && t.src);
+    const own = document.documentElement.lang.slice(0, 2) || 'en';
+    const track = tracks.find(t => t.default) || tracks.find(t => t.srclang.startsWith(own)) || tracks[0];
+    if (!track) return '';
+    try {
+      const vtt = (await (await reachable(track.src))?.text()) || '';
+      const lines = vtt.replace(/\r/g, '').split('\n\n').filter(b => b.includes('-->'))
+        .flatMap(b => b.split('\n').slice(b.split('\n').findIndex(l => l.includes('-->')) + 1))
+        .map(l => l.replace(/<[^>]*>/g, '').trim()).filter(Boolean);
+      return lines.filter((l, i) => l !== lines[i - 1]).join(' ').slice(0, 20000);
+    } catch {
+      return '';
+    }
+  }
+
+  const MAX_AUDIO = 5 * 1024 * 1024; // a task has to fit in the browser's 10 MB of session storage
+  const AUDIO_EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' };
+
+  /** An audio recording as { dataUrl, ext }, or null when it is too large, a video, or cannot be read. */
+  async function audioData(el) {
+    if (el.tagName !== 'AUDIO') return null;
+    try {
+      const file = await reachable(el.currentSrc || el.src || el.querySelector('source')?.src);
+      const ext = AUDIO_EXT[file?.type.split(';')[0]];
+      const blob = ext && (await file.blob());
+      if (!blob || blob.size > MAX_AUDIO) return null;
+      return await new Promise(done => {
+        const r = new FileReader();
+        r.onload = () => done({ dataUrl: r.result, ext });
+        r.onerror = () => done(null);
+        r.readAsDataURL(blob);
+      });
+    } catch {
       return null;
     }
   }
@@ -353,5 +407,5 @@
     return { picked };
   }
 
-  globalThis.QuizExtract = { findQuestions, question, assignment, areaOf, main, read, imageData, parseAnswers, checkAnswer, fileRule };
+  globalThis.QuizExtract = { findQuestions, question, assignment, areaOf, main, read, imageData, captions, audioData, parseAnswers, checkAnswer, fileRule };
 })();

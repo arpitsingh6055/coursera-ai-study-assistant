@@ -34,7 +34,11 @@ Click the extension icon to choose a second AI to ask if the first fails, or lon
 
 ## Pictures
 
-Every picture in a question or option is attached and named, so the AI knows where it belongs. More than ten pictures are split over several messages. If a picture cannot be read, or a question has a video, the question gets a warning.
+Every picture in a question or option is attached and named, so the AI knows where it belongs. More than ten pictures are split over several messages. If a picture cannot be read, the question gets a warning.
+
+## Audio and video
+
+If a recording has captions, its words are sent as text to any AI. An audio file without captions (mp3, wav or m4a, up to 5 MB) is attached only when you choose Gemini. A video without captions gets a warning.
 
 ## How it stays reliable
 
