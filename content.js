@@ -281,6 +281,7 @@
       if (!job.cancelled) console.warn('[Study Assistant]', e);
     }
     run = null;
+    if (!alive()) return showStale();
     if (!failure) return;
     if (job.cancelled) return route();
     const again = pageKind() === 'assignment' ? showAssignment : async () => showQuiz(await getQueue());
@@ -292,9 +293,20 @@
     QuizPanel.show({ state: 'busy', heading, detail, step, actions: [{ id: 'stop', label: 'Stop', run: stop }] });
   }
 
+  // When the extension is updated or reloaded, a page that was already open keeps the old copy, which can no longer do anything.
+  const alive = () => !!chrome.runtime?.id;
+  function showStale() {
+    QuizPanel.show({
+      state: 'stale', heading: 'Refresh this page', detail: 'The extension was updated while this page was open. Save anything you typed here first.',
+      actions: [{ id: 'refresh', label: 'Refresh', main: true, run: () => location.reload() }],
+    });
+  }
+
   function stop() {
-    if (!run) return;
+    if (!alive()) return showStale();
+    if (!run) return route();
     run.cancelled = true;
+    QuizPanel.show({ state: 'busy', heading: 'Stopping' });
     run.cancel?.();
   }
 
@@ -630,7 +642,12 @@
     sessionStorage.setItem('csaUpdate', r.updating);
     setTimeout(() => location.reload(), 2500);
   }).catch(() => undefined);
-  setInterval(() => {
+  const watch = setInterval(() => {
+    if (!alive()) {
+      clearInterval(watch);
+      if (run) run.cancelled = true;
+      return pageKind() === 'none' || updating ? undefined : showStale();
+    }
     if (run || updating) return;
     if (location.href === seen) return pageKind() === 'review' ? showReview() : undefined;
     seen = location.href;
