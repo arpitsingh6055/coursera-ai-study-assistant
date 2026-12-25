@@ -69,7 +69,7 @@ if(mode==='notice'){const d=document.createElement('div');d.setAttribute('role',
 if(mode==='truncate')box.addEventListener('input',()=>{if(box.innerText.length>300)box.innerText=box.innerText.slice(0,300)});
 document.querySelector('button').onclick=()=>{const t=box.innerText;box.innerText='';fetch('/__sent',{method:'POST',body:JSON.stringify({site:${JSON.stringify(site)},text:t,images:names})});
 const add=h=>{const d=document.createElement('div');d.innerHTML=h;log.append(d.firstChild);return log.lastChild};add(${JSON.stringify(m.user)}).textContent=t;
-setTimeout(()=>{const r=add(${JSON.stringify(m.reply)}).querySelector(${JSON.stringify(m.out)}),a=${JSON.stringify(answer)};let n=0;const id=setInterval(()=>{n+=25;r.textContent=a.slice(0,n);if(n>=a.length)clearInterval(id)},100)},800)};</script>`;
+setTimeout(()=>{const r=add(${JSON.stringify(m.reply)}).querySelector(${JSON.stringify(m.out)}),a=${JSON.stringify(answer)};let n=0;const id=setInterval(()=>{n+=25;r.textContent=a.slice(0,n);if(mode==='busy')r.setAttribute('aria-busy','true');if(n>=a.length)clearInterval(id)},100)},800)};</script>`;
 };
 
 const GOOD = 'Here you go: {"answers":[{"q":1,"a":["A"]},{"q":2,"a":["C"]},{"q":3,"a":["B","C"]},{"q":4,"a":["3"]}]}';
@@ -82,6 +82,7 @@ const SCENARIOS = {
   good: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['ok', GOOD] }, picked: ALL, sentBy: ['chatgpt'], prompt: true },
   claude: { choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], prompt: true },
   gemini: { choice: { service: 'gemini' }, sites: { gemini: ['ok', GOOD] }, picked: ALL, sentBy: ['gemini'], prompt: true },
+  busy: { choice: { service: 'gemini' }, sites: { gemini: ['busy', GOOD] }, picked: ALL, sentBy: ['gemini'], prompt: true },
   vague: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['ok', VAGUE] }, picked: { a: -1, b: -1, c: [1], d: '' }, sentBy: ['chatgpt'] },
   truncate: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['truncate', GOOD] }, picked: START, sentBy: [], status: /Nothing was filled in.*NOT sent/ },
   backup: { choice: { service: 'chatgpt', backup: 'claude' }, sites: { chatgpt: ['truncate', GOOD], claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], status: /All 4 filled in/, notes: /Claude suggests/ },

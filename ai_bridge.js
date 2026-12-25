@@ -876,11 +876,14 @@
         const jsonDone = completeJson(last);
         const looksLikeIncompleteJson = last.includes('{') && !jsonDone;
         const streaming = isReplyStreaming(reply);
-        const generating = !!stopButton() || streaming;
+        const stopping = !!stopButton();
+        const generating = stopping || streaming;
         if (
           last &&
           (reply ? reply.isConnected : true) &&
           ((jsonDone && !streaming && still >= 1500) ||
+            // In a background tab Gemini can leave its "still writing" flag on after the answer is complete.
+            (jsonDone && !stopping && still >= 6000) ||
             (!generating && !looksLikeIncompleteJson && still >= 2500) ||
             (!generating && looksLikeIncompleteJson && still >= 15000))
         ) {
