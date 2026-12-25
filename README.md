@@ -1,6 +1,6 @@
 # Study Assistant website
 
-The website for [Coursera AI Study Assistant](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev), a Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own tab, and shows suggestions for you to check.
+The website for [Coursera AI Study Assistant](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev), a Chrome and Edge extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own tab, and shows suggestions for you to check.
 
 | Branch | What it holds |
 |---|---|
