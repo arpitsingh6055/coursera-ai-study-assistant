@@ -20,7 +20,9 @@ A panel appears on Coursera quiz and assignment pages.
 
 **Quiz:** choose the AI and click **Suggest answers**. Yellow boxes in the panel are filled in, dashed ones need you. Click a number to go to that question. Check everything, then submit the quiz yourself.
 
-**All quizzes:** on a course page, click **Go through all quizzes**. It opens your unfinished quizzes one at a time and waits for you to submit each one.
+**All graded work:** on a course page, click **Go through graded work**. It opens each unfinished quiz, assignment and classmate review from your Grades page, one at a time. You submit each one yourself.
+
+**Classmate reviews:** the panel lists the criteria and comments you still have to fill in and jumps to each one. You read the work, choose the scores and write the comments. Your classmate's work is not sent to an AI.
 
 **Assignment:** open the instructions tab first, then the tab where you hand in your work. Add your own notes and click **Write a draft**.
 

@@ -33,7 +33,7 @@
   function pageKind() {
     const p = location.pathname;
     if (!courseSlug()) return 'none';
-    if (/\/peer\/.+\/(give-feedback|review-next)/.test(p)) return 'none'; // judging classmates stays with the person
+    if (/\/peer\/.+\/(give-feedback|review-next|review)(\/|$)/.test(p)) return 'review';
     if (/\/(quiz|exam|assignment-submission)\//.test(p)) return 'quiz';
     if (/\/peer\/[^/]+/.test(p)) return 'assignment';
     return 'course';
@@ -49,10 +49,11 @@
       return showQuiz(queue);
     }
     if (kind === 'assignment') return showAssignment();
+    if (kind === 'review') return showReview();
     if (queue?.phase === 'collect' && /\/home\/(assignments|grades)/.test(location.pathname)) return collect(queue);
     QuizPanel.show({
-      state: 'course', heading: 'Open a quiz or assignment', detail: 'Or go through the unfinished quizzes one by one.',
-      choice: true, actions: [{ id: 'all', label: 'Go through all quizzes', main: true, run: startQueue }],
+      state: 'course', heading: 'Open a quiz or assignment', detail: 'Or go through your unfinished graded work one by one.',
+      choice: true, actions: [{ id: 'all', label: 'Go through graded work', main: true, run: startQueue }],
     });
   }
 
@@ -78,7 +79,7 @@
   }
 
   const queueActions = queue => !queue || queue.phase === 'collect' ? [] : [
-    queue.index + 1 < queue.urls.length && { id: 'next', label: `Next quiz (${queue.index + 2} of ${queue.urls.length})`, run: nextQuiz },
+    queue.index + 1 < queue.urls.length && { id: 'next', label: `Next item (${queue.index + 2} of ${queue.urls.length})`, run: nextItem },
     { id: 'leave', label: 'Leave the list', run: async () => { await clearQueue(); route(); } },
   ].filter(Boolean);
 
@@ -144,11 +145,14 @@
     await until(() => X.assignment().parts.length || location.href !== here, 5000);
     if (run || location.href !== here) return;
     const a = X.assignment();
+    const queue = await getQueue();
     if (!a.parts.length) {
       await rememberInstructions(a.intro);
+      const form = /\/peer\/[^/]+\/[^/]+\/?$/.test(location.pathname) && location.pathname.replace(/\/?$/, '/submit');
       return QuizPanel.show({
         state: 'instructions', heading: 'Instructions read', detail: 'Open the tab where you hand in your work to draft it.',
         lines: a.images.length ? [`${many(a.images.length, 'picture')} on this page cannot be kept. Describe what matters in your notes.`] : [],
+        actions: [form && { id: 'form', label: 'Open my submission', main: true, run: () => { location.href = form; } }, ...queueActions(queue)].filter(Boolean),
       });
     }
     const known = await rememberedInstructions();
@@ -160,7 +164,7 @@
         a.links.length && `The AI cannot open the linked ${a.links.length === 1 ? 'file' : 'files'}: ${a.links.slice(0, 4).join(', ')}. Paste what matters into your notes.`,
       ].filter(Boolean),
       choice: true, notes: true,
-      actions: [{ id: 'answer', label: 'Write a draft', main: true, run: draftAssignment }],
+      actions: [{ id: 'answer', label: 'Write a draft', main: true, run: draftAssignment }, ...queueActions(queue)],
     });
   }
 
@@ -183,8 +187,38 @@
       const links = a.parts.length - parts.length;
       const result = parts.length ? await suggest(job, parts, intro, about) : { answers: {}, name: '' };
       await finish(parts, result, 'Use it to plan, then write your own. ' + RULE, [
-        { id: 'answer', label: 'Draft again', run: draftAssignment },
+        { id: 'answer', label: 'Draft again', run: draftAssignment }, ...queueActions(await getQueue()),
       ], links ? [`${many(links, 'link')} for you to add yourself.`] : []);
+    });
+  }
+
+  // ─── Reviewing classmates ──────────────────────────────────────────────────
+  // Only a list of what is still open. A classmate's work is never sent anywhere, and no score or comment is suggested.
+  let reviewSeen = '';
+
+  function reviewParts() {
+    const found = X.findQuestions().filter(f => ['radio', 'checkbox', 'text'].includes(f.type));
+    return found.map(f => ({
+      label: X.question(f, found.map(x => x.block)).text.split('\n')[0].slice(0, 90),
+      done: f.type === 'text' ? !!ownText(f.els[0]) : f.els.some(e => e.checked),
+      go: () => f.block.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+    }));
+  }
+
+  async function showReview() {
+    const queue = await getQueue();
+    const parts = reviewParts();
+    const now = JSON.stringify([location.href, parts.map(p => [p.label, p.done]), !!queue]);
+    if (run || now === reviewSeen || pageKind() !== 'review') return;
+    reviewSeen = now;
+    const open = parts.map((p, i) => ({ ...p, n: i + 1 })).filter(p => !p.done);
+    QuizPanel.show({
+      state: 'review',
+      heading: parts.length ? `${parts.length - open.length} of ${parts.length} parts done` : 'Review your classmates',
+      detail: parts.length ? 'Read the work, then choose the scores and write the comments yourself.' : 'Open a classmate’s work to see what it asks you to judge.',
+      sheet: parts.length ? parts.map((p, i) => ({ n: i + 1, done: p.done, go: p.go })) : undefined,
+      lines: open.slice(0, 3).map(p => `${p.n}. ${p.label}`),
+      actions: queueActions(queue),
     });
   }
 
@@ -381,15 +415,17 @@
     return inputs().length === q.options.length && inputs().every(right);
   }
 
+  /** The text in a box. Coursera's editor keeps its grey hint inside the box; that is not something the person wrote. */
+  function ownText(box) {
+    if (!box.isContentEditable) return (box.value || '').trim();
+    const copy = box.cloneNode(true);
+    copy.querySelectorAll('[data-slate-placeholder], [contenteditable="false"]').forEach(e => e.remove());
+    return copy.textContent.trim();
+  }
+
   /** 'filled', 'kept' when the box holds the person's own words, or 'failed'. */
   function fillText(box, text) {
-    const now = () => {
-      if (!box.isContentEditable) return box.value;
-      // Coursera's editor keeps its grey hint inside the box; that is not something the person wrote.
-      const copy = box.cloneNode(true);
-      copy.querySelectorAll('[data-slate-placeholder], [contenteditable="false"]').forEach(e => e.remove());
-      return copy.textContent;
-    };
+    const now = () => ownText(box);
     if (plain(now()) && plain(now()) !== plain(filledByUs.get(box) || '')) return 'kept';
     box.focus({ preventScroll: true });
     if (box.isContentEditable) {
@@ -476,7 +512,7 @@
     });
   }
 
-  // ─── Going through all quizzes ─────────────────────────────────────────────
+  // ─── Going through all graded work ─────────────────────────────────────────
   async function startQueue() {
     const slug = courseSlug();
     await setQueue({ phase: 'collect', slug, urls: [], index: 0 });
@@ -485,16 +521,17 @@
   }
 
   async function collect(queue) {
-    QuizPanel.show({ state: 'busy', heading: 'Looking for unfinished quizzes', actions: [{ id: 'leave', label: 'Stop', run: async () => { await clearQueue(); route(); } }] });
-    const quizLinks = () => [...document.querySelectorAll('a[href]')].filter(a => /\/(quiz|exam|assignment-submission)\//.test(new URL(a.href).pathname));
-    await until(() => quizLinks().length, 12000);
+    QuizPanel.show({ state: 'busy', heading: 'Looking for unfinished graded work', actions: [{ id: 'leave', label: 'Stop', run: async () => { await clearQueue(); route(); } }] });
+    // The peer assignment and the reviews of classmates are two links of their own.
+    const gradedLinks = () => [...document.querySelectorAll('a[href]')].filter(a => /\/(quiz|exam|assignment-submission|peer)\//.test(new URL(a.href).pathname));
+    await until(() => gradedLinks().length, 12000);
     await delay(1000);
     if (!(await getQueue())) return;
-    const links = quizLinks();
+    const links = gradedLinks();
     const urls = new Set(links.filter(a => !isFinished(a, links)).map(a => a.href));
     if (!urls.size) {
       await clearQueue();
-      return QuizPanel.show({ state: 'course', heading: 'No unfinished quizzes found', actions: [] });
+      return QuizPanel.show({ state: 'course', heading: 'No unfinished graded work found', actions: [] });
     }
     await setQueue({ ...queue, phase: 'fill', urls: [...urls], index: 0 });
     location.href = [...urls][0];
@@ -505,12 +542,16 @@
     let row = link;
     while (row.parentElement && row.parentElement !== document.body && !links.some(l => l.href !== link.href && row.parentElement.contains(l))) row = row.parentElement;
     const icons = [...row.querySelectorAll('svg, img')].map(i => `${i.getAttribute('aria-label') || ''} ${i.getAttribute('alt') || ''} ${i.querySelector?.('title')?.textContent || ''}`);
-    const status = `${row.innerText} ${icons.join(' ')}`.toLowerCase();
+    const words = [];
+    for (const t = document.createTreeWalker(row, NodeFilter.SHOW_TEXT); t.nextNode();) words.push(t.currentNode.nodeValue); // kept apart: "One" + "Passed" is not one word
+    const status = `${words.join(' ')} ${icons.join(' ')}`.toLowerCase();
+    const reviewed = status.match(/(\d+)\s*(?:\/|of)\s*(\d+)\s*reviewed/);
+    if (reviewed) return Number(reviewed[1]) >= Number(reviewed[2]);
     if (/incomplete|not (passed|submitted|completed)|didn.t pass|failed/.test(status)) return false;
     return /\b(completed?|passed|submitted)\b/.test(status);
   }
 
-  async function nextQuiz() {
+  async function nextItem() {
     const queue = await getQueue();
     if (!queue || queue.index + 1 >= queue.urls.length) return;
     await setQueue({ ...queue, phase: 'fill', index: queue.index + 1 });
@@ -522,6 +563,7 @@
     if (m.type === 'PAGE_INFO') reply({ kind: pageKind() });
     else if (m.type === 'OPEN_PANEL') {
       QuizPanel.open();
+      reviewSeen = '';
       if (!run) route();
       reply({ ok: true });
     }
@@ -530,8 +572,10 @@
   // Coursera changes pages without reloading, so the address is watched.
   let seen = '';
   setInterval(() => {
-    if (location.href === seen || run) return;
+    if (run) return;
+    if (location.href === seen) return pageKind() === 'review' ? showReview() : undefined;
     seen = location.href;
+    reviewSeen = '';
     route();
   }, 700);
 })();
