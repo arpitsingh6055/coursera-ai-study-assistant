@@ -109,6 +109,7 @@ const SCENARIOS = {
   audioclaude: { path: 'quiz/x', page: AUDIO, choice: { service: 'claude' }, sites: { claude: ['ok', TWO] }, sentBy: ['claude'], status: /1 filled in, 1 needs you/, notes: /Gemini can listen/ },
   landing: { landing: true, choice: { service: 'gemini' }, sites: {}, sentBy: [], status: /3 things left/ },
   graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 of 3 parts done/ },
+  stale: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: {}, sentBy: [], status: /Draft this assignment/ },
   update: { choice: { service: 'gemini' }, sites: {}, picked: START, sentBy: [], status: /4 questions/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
 };
@@ -177,7 +178,7 @@ async function run(name) {
     await cdp('Fetch.enable', { patterns: [{ urlPattern: 'http*' }] });
     await cdp('Target.setDiscoverTargets', { discover: true });
     await cdp('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-    if (name === 'update') { // without developer mode the browser switches an unpacked extension off when it reloads
+    if (['update', 'stale'].includes(name)) { // without developer mode the browser switches an unpacked extension off when it reloads
       const page = await until(async () => { const t = (await cdp('Target.createTarget', { url: 'chrome://extensions/' })).targetId; await sleep(1500); return find(x => x.targetId === t); }, 10000, 'extensions page');
       await evaluate(page, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })');
     }
@@ -229,12 +230,24 @@ async function run(name) {
     if (name === 'update') await until(() => evaluate(quiz, `${inPanel}.getElementById('answer').textContent==='From the new copy'`).catch(() => false), 20000, 'the new copy to run');
     if (['good', 'assignment'].includes(name)) await shot(quiz, 'ready');
     if (name === 'assignment') await evaluate(quiz, `(()=>{const n=${inPanel}.getElementById('notes');n.value='The door has a bell';n.dispatchEvent(new Event('input'))})()`);
-    if (name !== 'update' && !s.landing) await press(quiz, button);
+    if (name === 'stale') { // the extension is reloaded while this page stays open
+      await evaluate(popup, 'chrome.runtime.reload()').catch(() => 0);
+      await sleep(400);
+      await evaluate(quiz, `${inPanel}.getElementById('answer')?.click()`);
+      await sleep(2000);
+      await evaluate(quiz, `${inPanel}.getElementById('stop')?.click()`);
+      await until(has(quiz, 'refresh'), 6000, 'the refresh button').catch(async e => { throw new Error(`${e.message}. Panel: ${await evaluate(quiz, `${inPanel}.querySelector('.panel').innerText.replace(/\\n+/g,' / ')`)}`); });
+      await shot(quiz, 'refresh');
+      await press(quiz, 'refresh');
+      await sleep(1500);
+      await until(state(quiz, ['ready']), 15000, 'the panel after the refresh');
+    }
+    if (!['update', 'stale'].includes(name) && !s.landing) await press(quiz, button);
 
     // An answer that belongs to another task arrives first and must be ignored.
     await sleep(2500);
     const stale = GOOD.replace('"q":1,"a":["A"]', '"q":1,"a":["B"]');
-    if (name !== 'update') await evaluate(popup, `chrome.tabs.query({}).then(ts=>Promise.all(ts.map(t=>chrome.tabs.sendMessage(t.id,{type:'AI_RESULT',taskId:'older-quiz',text:${JSON.stringify(stale)}}).catch(()=>0))))`);
+    if (!['update', 'stale'].includes(name)) await evaluate(popup, `chrome.tabs.query({}).then(ts=>Promise.all(ts.map(t=>chrome.tabs.sendMessage(t.id,{type:'AI_RESULT',taskId:'older-quiz',text:${JSON.stringify(stale)}}).catch(()=>0))))`);
 
     if (s.landing) {
       const local = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -277,7 +290,7 @@ async function run(name) {
       await until(state(quiz, ['done']), 40000, 'second quiz');
     } else {
       if (name === 'good') await shot(quiz, 'busy');
-      await until(state(quiz, name === 'update' ? ['ready'] : ['done', 'failed']), 90000, 'finish');
+      await until(state(quiz, ['update', 'stale'].includes(name) ? ['ready'] : ['done', 'failed']), 90000, 'finish');
     }
     status = await evaluate(quiz, `${inPanel}.querySelector('[role=status]').innerText.replace(/\\n/g,' ')`);
     await shot(quiz, 'quiz');
