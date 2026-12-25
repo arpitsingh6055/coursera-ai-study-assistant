@@ -2,6 +2,8 @@
 
 Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own browser tab, and shows suggestions for you to review. No API key needed.
 
+Coursera's honor code box warns that submitting work made with AI may lead to course failure or a closed account. Use the suggestions to study and check yourself.
+
 It fills in the suggestions and then stops. It never ticks the honor pledge, never uploads a file and never submits. AI answers can be wrong, so check each one, and follow your course's rules on AI help.
 
 ## Install

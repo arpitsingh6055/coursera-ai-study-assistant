@@ -38,15 +38,15 @@ ${i === 4 ? '<video width=200 height=100></video>' : ''}<label><input type=radio
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="40" height="40"/></svg>';
 
 const INSTRUCTIONS = `<!doctype html><meta charset=utf-8><body><main><h1>Field report</h1><p>Visit a shop and describe how it greets people. Your report needs an INTRODUCTION OF 100 WORDS and must name the shop. Graders look for one concrete detail.</p></main>`;
-const PEER = `<!doctype html><meta charset=utf-8><body style="font:16px sans-serif;max-width:720px"><nav><input type=text aria-label="Search"></nav><main><h1>Field report</h1><p>Use the data file. <a href="/files/visits.csv">visits.csv</a></p>
+const PEER = `<!doctype html><meta charset=utf-8><body style="font:16px sans-serif;max-width:720px"><nav><input type=text aria-label="Search"></nav><div>Course menu</div><div data-testid="course-frame-content"><div role=tabpanel hidden>Old tab</div><div role=tabpanel><h1>Field report</h1><p>Use the data file. <a href="/files/visits.csv">visits.csv</a></p>
 <div><h3>Project title</h3><input type=text id=title aria-label="Project Title"></div>
-<div><h3>Describe the shop</h3><div contenteditable=true id=rich style="min-height:40px;border:1px solid"></div></div>
+<div><h3>Describe the shop</h3><div contenteditable=true id=rich style="min-height:40px;border:1px solid"><span data-slate-placeholder="true" contenteditable="false">Enter text here</span></div></div>
 <div><h3>What did you learn?</h3><textarea id=own>My own words</textarea></div>
 <div><h3>Upload your notes as a text file</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button><input type=file id=f1 accept=".txt"></div></div>
 <div><h3>Upload the report as PDF</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button></div></div>
 <div><h3>Upload a photo of the shop front</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button></div></div>
 <div><h3>Share your work</h3><input type=text id=link aria-label="URL"></div>
-<label><input type=checkbox id=honor>I understand the honor code</label><button id=sub>Submit</button></main>
+<label><input type=checkbox id=honor>I understand the honor code</label><button id=sub>Submit</button></div></div><div id="chat-container"><textarea aria-label="Ask your question here"></textarea></div>
 <script>window.submits=0;window.uploads=0;sub.onclick=()=>window.submits++;f1.onchange=()=>window.uploads++;</script>`;
 const DRAFT = '```json\n' + JSON.stringify({ answers: [{ q: 1, a: ['A warm welcome'] }, { q: 2, a: ['The shop is [YOUR shop name].\nIt greets people at the door.'] }, { q: 3, a: ['Should not be used'] },
   { q: 4, file: { name: '../../notes.exe', content: 'Line one\nLine two' } }, { q: 5, file: { name: 'report.pdf', content: 'Report text' } }, { q: 6, file: null, note: 'Take a photo of the shop front' }] }) + '\n```';
@@ -223,7 +223,7 @@ async function run(name) {
       check(/asks for \.pdf/.test(notes) && /Take a photo/.test(notes) && /1 place marked/.test(notes), 'notes miss the PDF, photo or [YOUR ...] advice');
       const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
       for (const part of ['INTRODUCTION OF 100 WORDS', 'The door has a bell', 'Q4 [FILE: .txt]', 'Upload your notes as a text file']) check(p.includes(part), `prompt lacks ${part}`);
-      check(!/^Q7/m.test(p) && !p.includes('Search'), 'prompt has the link or the search box');
+      check(!/^Q7/m.test(p) && !/Search|Course menu|Ask your question/.test(p), 'prompt has the link, menu, chat or search box');
     }
 
     if (!s.page) check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);

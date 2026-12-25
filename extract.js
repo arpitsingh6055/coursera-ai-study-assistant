@@ -109,11 +109,14 @@
   // ─── Finding questions ─────────────────────────────────────────────────────
   // Coursera's class names change often, so an answer field is found by what it is, and its question is the largest
   // part of the page that holds this field and no other.
-  const IGNORE = 'nav, header, footer, aside, [role="search"], [role="banner"], [role="navigation"], [data-cqs]';
+  const IGNORE = 'nav, header, footer, aside, #chat-container, [data-testid="HonorCodeAgreement"], [role="search"], [role="banner"], [role="navigation"], [data-cqs]';
   const UPLOAD = '.rc-UppyFileUploader, input[type="file"]';
   const TEXT = 'textarea, input[type="text"], input[type="number"], input[type="url"], input:not([type]), [contenteditable="true"], [contenteditable=""]';
   const EDITOR = '.monaco-editor, [class*="CodeMirror"]';
-  const main = () => document.querySelector('main, [role="main"], #main') || document.body;
+  // Course pages have no <main>. An assignment shows its instructions and its form as tabs inside the course frame.
+  const main = () =>
+    [...document.querySelectorAll('[data-testid="course-frame-content"] [role="tabpanel"]')].find(p => p.getClientRects().length && p.innerText.trim()) ||
+    document.querySelector('[data-testid="course-frame-content"], main, [role="main"], #main') || document.body;
   const shown = el => el.getClientRects().length > 0;
   const describe = el => `${el.getAttribute('aria-label') || ''} ${el.getAttribute('placeholder') || ''}`.trim();
 
