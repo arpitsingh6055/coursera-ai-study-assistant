@@ -1,4 +1,4 @@
-// extract.js — turns a Coursera question into text, options and images without losing content.
+// extract.js — finds the questions on a Coursera page and reads them without losing content.
 (function () {
   'use strict';
 
@@ -6,7 +6,7 @@
     'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'FIELDSET', 'LEGEND']);
   const SKIP = 'script, style, noscript, [data-cqs], .katex-html, .MathJax, .MathJax_Preview, .MathJax_Display, mjx-container > svg, mjx-container > mjx-math, input, textarea, button';
   const MIN_IMAGE = 24; // smaller pictures are icons
-  const CHOICE = 'input[type="radio"], input[type="checkbox"]';
+  const MEDIA = 'video, audio, iframe, object, embed';
 
   function texOf(el) {
     if (el.matches('script[type^="math/tex"]')) return el.textContent;
@@ -16,6 +16,8 @@
   }
 
   function pictureSize(el) {
+    // A lazy picture further down has no size yet, so its real size is unknown until it is loaded.
+    if (el.tagName === 'IMG' && !el.complete && !el.getAttribute('width')) return Infinity;
     const r = el.getBoundingClientRect();
     return Math.max(el.naturalWidth || 0, r.width, el.naturalHeight || 0, r.height);
   }
@@ -57,6 +59,13 @@
       const tag = node.tagName.toUpperCase();
       if (tag === 'BR') { out += '\n'; return; }
       if (tag === 'IMG' || tag === 'CANVAS' || tag === 'SVG') { picture(node); return; }
+      if (node.matches(MEDIA)) {
+        if (pictureSize(node) >= MIN_IMAGE) {
+          images.unseen = (images.unseen || 0) + 1;
+          out += ` [${tag === 'IFRAME' ? 'embedded content' : tag.toLowerCase()}, not sent] `;
+        }
+        return;
+      }
       if (tag === 'TABLE') {
         newline();
         for (const row of node.rows) {
@@ -97,45 +106,142 @@
     input.closest('.rc-Option') ||
     input.parentElement;
 
-  function typeOf(block) {
-    if (block.querySelector('input[type="checkbox"]')) return 'checkbox';
-    if (block.querySelector('input[type="radio"]')) return 'radio';
-    return 'text';
+  // ─── Finding questions ─────────────────────────────────────────────────────
+  // Coursera's class names change often, so an answer field is found by what it is, and its question is the largest
+  // part of the page that holds this field and no other.
+  const IGNORE = 'nav, header, footer, aside, [role="search"], [role="banner"], [role="navigation"], [data-cqs]';
+  const UPLOAD = '.rc-UppyFileUploader, input[type="file"]';
+  const TEXT = 'textarea, input[type="text"], input[type="number"], input[type="url"], input:not([type]), [contenteditable="true"], [contenteditable=""]';
+  const EDITOR = '.monaco-editor, [class*="CodeMirror"]';
+  const main = () => document.querySelector('main, [role="main"], #main') || document.body;
+  const shown = el => el.getClientRects().length > 0;
+  const describe = el => `${el.getAttribute('aria-label') || ''} ${el.getAttribute('placeholder') || ''}`.trim();
+
+  function fieldsIn(root) {
+    const all = sel => [...root.querySelectorAll(sel)].filter(el => !el.closest(IGNORE));
+    const fields = [];
+    const groups = new Map();
+    for (const input of all('input[type="radio"], input[type="checkbox"]')) {
+      let owner = input.type === 'radio' && input.name ? `radio:${input.name}` : input.closest('fieldset, [role="group"], [role="radiogroup"]');
+      if (!owner) {
+        owner = input.parentElement;
+        while (owner !== root && owner.querySelectorAll(`input[type="${input.type}"]`).length < 2) owner = owner.parentElement;
+      }
+      groups.set(owner, [...(groups.get(owner) || []), input]);
+    }
+    // A single box to tick is a pledge or a setting, not a question.
+    for (const inputs of groups.values()) if (inputs.length > 1) fields.push({ type: inputs[0].type, els: inputs });
+    for (const el of all(EDITOR)) if (shown(el) && !el.closest('label') && !el.parentElement.closest(EDITOR)) fields.push({ type: 'code', els: [el] });
+    for (const el of all(TEXT)) {
+      if (!shown(el) || el.closest(EDITOR) || el.disabled || el.readOnly || el.parentElement.closest('[contenteditable="true"]')) continue;
+      if (el.closest(UPLOAD) || /search/i.test(describe(el))) continue;
+      const link = el.type === 'url' || /\b(url|link)\b/i.test(describe(el));
+      fields.push({ type: link ? 'link' : 'text', els: [el] });
+    }
+    const uploads = all(UPLOAD).filter(el => !el.parentElement.closest('.rc-UppyFileUploader'));
+    const known = uploads.length ? [] : all('button, [role="button"]').filter(b => shown(b) && /^(upload|choose|browse|add|select)( an?| your)? files?$/i.test(b.innerText.trim()));
+    for (const el of [...uploads, ...known]) fields.push({ type: 'file', els: [el] });
+    return fields.sort((a, b) => (a.els[0].compareDocumentPosition(b.els[0]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
   }
 
-  /** Pictures, tables or code Coursera places just above the question, never reaching into another question. */
+  function areaOf(field, fields, root) {
+    const others = fields.filter(f => f !== field).flatMap(f => f.els);
+    let el = field.els[0];
+    while (!field.els.every(x => el.contains(x))) el = el.parentElement;
+    while (el !== root && el.parentElement && !others.some(o => el.parentElement.contains(o))) el = el.parentElement;
+    return el;
+  }
+
+  /** Every question on a quiz page, in order: [{ block, type, els }] */
+  function findQuestions() {
+    const parts = [...document.querySelectorAll('[data-testid^="part-Submission_"]')];
+    const outer = parts.filter(p => !parts.some(o => o !== p && o.contains(p)));
+    if (outer.length) {
+      return outer.map(block => {
+        const fields = fieldsIn(block);
+        const field = fields.find(f => f.type === 'radio' || f.type === 'checkbox') || fields[0];
+        return field ? { block, ...field } : { block, type: 'other', els: [] };
+      });
+    }
+    const root = main();
+    const fields = fieldsIn(root);
+    return fields.map(f => ({ block: areaOf(f, fields, root), ...f }));
+  }
+
+  const NEAR = 'img, figure, table, pre, video, audio, iframe';
+
+  /** Pictures, tables or code placed just above the question, never reaching into another question. */
   function contextAbove(block, blocks) {
     const found = [];
-    let prev = block.previousElementSibling;
-    for (let i = 0; i < 3 && prev; i++, prev = prev.previousElementSibling) {
-      const at = prev;
-      if (blocks.some(b => b === at || at.contains(b) || b.contains(at))) break;
-      if (at.matches('img, figure, table, pre') || at.querySelector('img, figure, table, pre')) found.unshift(at);
+    const free = el => !blocks.some(b => b !== block && (b === el || el.contains(b) || b.contains(el)));
+    let at = block;
+    for (let level = 0; level < 3 && at.parentElement && at.parentElement !== document.body; level++) {
+      let prev = at.previousElementSibling;
+      for (let i = 0; i < 3 && prev; i++, prev = prev.previousElementSibling) {
+        if (!free(prev) || prev.matches(IGNORE)) return found;
+        if (prev.matches(NEAR) || prev.querySelector(NEAR)) found.unshift(prev);
+      }
+      if (prev || !free(at.parentElement) || at.parentElement.matches('main, [role="main"], #main')) break;
+      at = at.parentElement;
     }
     return found;
   }
 
-  function question(block, blocks = [block]) {
+  function question({ block, type, els }, blocks = [block]) {
     const images = [];
-    const type = typeOf(block);
-    const inputs = type === 'text' ? [] : [...block.querySelectorAll(`input[type="${type}"]`)];
-    const labels = inputs.map(labelOf);
-    const isAnswerPart = el =>
-      labels.includes(el) || (el.matches('.monaco-editor') && type === 'text');
+    const choice = type === 'radio' || type === 'checkbox';
+    const labels = choice ? els.map(labelOf) : [];
+    const isAnswerPart = el => labels.includes(el) || (!choice && els.includes(el));
 
     const above = contextAbove(block, blocks).map(el => read(el, images)).filter(Boolean);
     const prompt =
       block.querySelector('[data-testid="legend"]') ||
-      block.querySelector('[data-testid="question-prompt"], [data-testid="prompt"]') ||
+      block.querySelector('[data-testid="question-prompt"], [data-testid="prompt"], [id^="prompt-"] [data-testid="cml-viewer"]') ||
       block;
-    const text = tidyQuestion(read(prompt, images, isAnswerPart));
+    const text = tidyQuestion(read(prompt, images, isAnswerPart)) || (els[0] ? describe(els[0]) : '');
     // Every choice keeps its place, readable or not, so a letter always means the same input.
-    const options = inputs.map((input, i) => ({
+    const options = choice ? els.map((input, i) => ({
       letter: String.fromCharCode(65 + i),
       input,
       text: read(labels[i], images, el => el !== labels[i] && labels.includes(el)) || '[empty option]',
-    }));
-    return { block, type, text: [...above, text].filter(Boolean).join('\n'), options, images };
+    })) : [];
+    const q = { block, type, els, text: [...above, text].filter(Boolean).join('\n'), options, images, unseen: images.unseen || 0 };
+    if (type === 'file') q.file = fileRule(els[0], q.text);
+    return q;
+  }
+
+  // ─── Assignments ───────────────────────────────────────────────────────────
+  // Files that are plain text inside. Anything else (PDF, Word, pictures) the person has to make from a draft.
+  const MAKEABLE = ['txt', 'md', 'csv', 'tsv', 'json', 'html', 'css', 'js', 'ts', 'py', 'r', 'java', 'c', 'cpp', 'cs', 'go', 'sql', 'xml', 'yaml', 'yml', 'ipynb', 'tex', 'svg'];
+  const NAMED = [[/\bpdf\b/i, 'pdf'], [/\b(word document|docx?)\b/i, 'docx'], [/\b(powerpoint|pptx?|slides)\b/i, 'pptx'], [/\b(excel|xlsx?)\b/i, 'xlsx'],
+    [/\b(screen ?shot|photo|png|jpe?g)\b/i, 'png'], [/\b(text file|txt)\b/i, 'txt'], [/\bmarkdown\b/i, 'md'], [/\bcsv\b/i, 'csv'], [/\b(jupyter|ipynb)\b/i, 'ipynb'], [/\bpython (file|script)\b/i, 'py']];
+
+  /** { wanted: extensions asked for, make: extensions a draft may have } */
+  function fileRule(el, text) {
+    const input = el.matches('input') ? el : el.querySelector('input[type="file"]');
+    const accept = (input?.accept || '').toLowerCase().split(',').map(a => a.trim());
+    let wanted = accept.filter(a => a.startsWith('.')).map(a => a.slice(1));
+    if (accept.includes('text/plain')) wanted.push('txt');
+    if (accept.includes('application/pdf')) wanted.push('pdf');
+    if (accept.includes('image/*')) wanted.push('png');
+    if (!wanted.length) wanted = NAMED.filter(([re]) => re.test(text)).map(([, ext]) => ext);
+    const make = wanted.filter(e => MAKEABLE.includes(e));
+    return { wanted: [...new Set(wanted)], make: make.length ? [...new Set(make)] : wanted.length ? ['txt'] : MAKEABLE };
+  }
+
+  /** The assignment on this page: its general instructions and each part to hand in. */
+  function assignment() {
+    const root = main();
+    const fields = fieldsIn(root).filter(f => ['text', 'link', 'file', 'code'].includes(f.type));
+    const areas = fields.map(f => ({ block: areaOf(f, fields, root), ...f }));
+    // With a single part its area is the whole page, so the instructions are already in it.
+    const parts = areas.map(a => question(a, areas.map(x => x.block)));
+    const images = [];
+    const intro = areas.length === 1 && areas[0].block === root ? '' : read(root, images, el => areas.some(a => a.block === el) || el.matches(IGNORE + ', [role="tablist"]'));
+    const links = [...root.querySelectorAll('a[href]')]
+      .filter(a => !a.closest(IGNORE) && (a.hasAttribute('download') || /\.(csv|tsv|xlsx?|docx?|pdf|pptx?|zip|ipynb|txt|json|py|r)(\?|$)/i.test(a.href)))
+      .map(a => a.innerText.trim() || a.href.split('/').pop().split('?')[0]);
+    return { intro, images, unseen: images.unseen || 0, parts, links: [...new Set(links)] };
   }
 
   const loadImage = (src, cors) => new Promise((resolve, reject) => {
@@ -206,28 +312,43 @@
     return found;
   }
 
-  /** { questionNumber: answers[] } from the reply, or null when it holds no readable answers. */
+  /** { questionNumber: { a: [], file, note } } from the reply, or null when it holds no readable answers. */
   function parseAnswers(text) {
     const reply = jsonObjects(text).reverse().find(o => Array.isArray(o.answers));
     if (!reply) return null;
     const map = {};
     for (const item of reply.answers) {
       if (!item || !Number.isInteger(Number(item.q))) continue;
-      map[Number(item.q)] = (Array.isArray(item.a) ? item.a : [item.a]).filter(a => a !== null && a !== undefined && a !== '').map(String);
+      map[Number(item.q)] = {
+        a: (Array.isArray(item.a) ? item.a : [item.a]).filter(a => a !== null && a !== undefined && a !== '').map(String),
+        file: item.file && typeof item.file.content === 'string' ? item.file : null,
+        note: typeof item.note === 'string' ? item.note.trim().slice(0, 400) : '',
+      };
     }
     return Object.keys(map).length ? map : null;
   }
 
+  function fileName(name, make) {
+    const base = String(name || '').split(/[\\/]/).pop().replace(/[^\p{L}\p{N} ._-]+/gu, '').replace(/^[. ]+/, '').slice(0, 80);
+    const ext = base.includes('.') ? base.split('.').pop().toLowerCase() : '';
+    if (make.includes(ext)) return base;
+    return `${(ext ? base.slice(0, -ext.length - 1) : base) || 'draft'}.${make.includes('txt') ? 'txt' : make[0]}`;
+  }
+
   /** Checks an answer against its question. A doubtful answer is an error, never a guess. */
-  function checkAnswer(q, raw) {
-    if (!raw || !raw.length) return { error: 'The AI gave no answer for this question. Left blank.' };
-    if (q.type === 'text') return { text: raw.join('\n').trim() };
-    const letters = [...new Set(raw.map(a => a.trim().toUpperCase().replace(/[.)]$/, '')))];
+  function checkAnswer(q, item) {
+    const nothing = item?.note || 'The AI gave no answer for this one';
+    if (q.type === 'file') {
+      return item?.file?.content.trim() ? { file: { name: fileName(item.file.name, q.file.make), content: item.file.content } } : { error: nothing };
+    }
+    if (!item?.a.length) return { error: nothing };
+    if (q.type === 'text' || q.type === 'code') return { text: item.a.join('\n').trim() };
+    const letters = [...new Set(item.a.map(a => a.trim().toUpperCase().replace(/[.)]$/, '')))];
     const picked = letters.map(l => q.options.find(o => o.letter === l));
-    if (picked.includes(undefined)) return { error: 'The AI’s answer did not match any option. Left blank.' };
-    if (q.type === 'radio' && picked.length !== 1) return { error: 'The AI chose several options for a single-choice question. Left blank.' };
+    if (!picked.length || picked.includes(undefined)) return { error: 'The AI’s answer did not match any option' };
+    if (q.type === 'radio' && picked.length !== 1) return { error: 'The AI chose several options, but only one is allowed' };
     return { picked };
   }
 
-  globalThis.QuizExtract = { question, imageData, parseAnswers, checkAnswer, CHOICE };
+  globalThis.QuizExtract = { findQuestions, question, assignment, areaOf, main, read, imageData, parseAnswers, checkAnswer, fileRule };
 })();

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Coursera AI Study Assistant",
-  "version": "7.0.0",
-  "description": "Reads Coursera quiz questions, asks ChatGPT, Claude or Gemini in your own browser tab, and shows suggested answers for you to review.",
+  "version": "8.0.0",
+  "description": "Reads your Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own tab, and shows suggestions for you to check.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -27,9 +27,13 @@
       "js": [
         "settings.js",
         "extract.js",
+        "panel.js",
         "content.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "css": [
+        "page.css"
+      ]
     },
     {
       "matches": [
@@ -54,5 +58,16 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "ui.css"
+      ],
+      "matches": [
+        "https://*.coursera.org/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ]
 }

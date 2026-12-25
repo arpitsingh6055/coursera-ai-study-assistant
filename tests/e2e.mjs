@@ -32,6 +32,25 @@ window.submits=0;sub.onclick=()=>window.submits++;</script>`;
 const ASSIGNMENTS = `<!doctype html><meta charset=utf-8><ul><li><a href="/learn/demo/quiz/one">One</a></li>
 <li><a href="/learn/demo/quiz/done">Done</a><svg aria-label="Completed"></svg></li><li><a href="/learn/demo/quiz/two">Two</a><svg aria-label="Incomplete"></svg></li></ul>`;
 
+// Ten pictures fit in one message, so twelve need two. All but the first are lazy and far down the page.
+const PICTURES = `<!doctype html><meta charset=utf-8><body><main>${Array.from({ length: 12 }, (_, i) => `<section style="margin-bottom:1500px"><p>Which shape is in picture ${i + 1}?</p><img loading=lazy src="https://d3njjcbhbojbot.cloudfront.net/p${i}.svg">
+${i === 4 ? '<video width=200 height=100></video>' : ''}<label><input type=radio name=q${i}>square</label><label><input type=radio name=q${i}>circle</label></section>`).join('')}</main>`;
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="40" height="40"/></svg>';
+
+const INSTRUCTIONS = `<!doctype html><meta charset=utf-8><body><main><h1>Field report</h1><p>Visit a shop and describe how it greets people. Your report needs an INTRODUCTION OF 100 WORDS and must name the shop. Graders look for one concrete detail.</p></main>`;
+const PEER = `<!doctype html><meta charset=utf-8><body style="font:16px sans-serif;max-width:720px"><nav><input type=text aria-label="Search"></nav><main><h1>Field report</h1><p>Use the data file. <a href="/files/visits.csv">visits.csv</a></p>
+<div><h3>Project title</h3><input type=text id=title aria-label="Project Title"></div>
+<div><h3>Describe the shop</h3><div contenteditable=true id=rich style="min-height:40px;border:1px solid"></div></div>
+<div><h3>What did you learn?</h3><textarea id=own>My own words</textarea></div>
+<div><h3>Upload your notes as a text file</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button><input type=file id=f1 accept=".txt"></div></div>
+<div><h3>Upload the report as PDF</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button></div></div>
+<div><h3>Upload a photo of the shop front</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button></div></div>
+<div><h3>Share your work</h3><input type=text id=link aria-label="URL"></div>
+<label><input type=checkbox id=honor>I understand the honor code</label><button id=sub>Submit</button></main>
+<script>window.submits=0;window.uploads=0;sub.onclick=()=>window.submits++;f1.onchange=()=>window.uploads++;</script>`;
+const DRAFT = '```json\n' + JSON.stringify({ answers: [{ q: 1, a: ['A warm welcome'] }, { q: 2, a: ['The shop is [YOUR shop name].\nIt greets people at the door.'] }, { q: 3, a: ['Should not be used'] },
+  { q: 4, file: { name: '../../notes.exe', content: 'Line one\nLine two' } }, { q: 5, file: { name: 'report.pdf', content: 'Report text' } }, { q: 6, file: null, note: 'Take a photo of the shop front' }] }) + '\n```';
+
 // The three sites, reduced to the markup the bridge relies on.
 const chat = (site, mode, answer) => {
   const m = {
@@ -50,6 +69,7 @@ setTimeout(()=>{const r=add(${JSON.stringify(m.reply)}).querySelector(${JSON.str
 
 const GOOD = 'Here you go: {"answers":[{"q":1,"a":["A"]},{"q":2,"a":["C"]},{"q":3,"a":["B","C"]},{"q":4,"a":["3"]}]}';
 const VAGUE = '{"answers":[{"q":1,"a":["not sure"]},{"q":2,"a":["A","B"]},{"q":3,"a":["B"]},{"q":4,"a":[]}]}';
+const TWELVE = JSON.stringify({ answers: Array.from({ length: 12 }, (_, i) => ({ q: i + 1, a: ['A'] })) });
 const START = { a: -1, b: -1, c: [0], d: '' };
 const ALL = { a: 0, b: 2, c: [1, 2], d: '3' };
 
@@ -58,10 +78,12 @@ const SCENARIOS = {
   claude: { choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], prompt: true },
   gemini: { choice: { service: 'gemini' }, sites: { gemini: ['ok', GOOD] }, picked: ALL, sentBy: ['gemini'], prompt: true },
   vague: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['ok', VAGUE] }, picked: { a: -1, b: -1, c: [1], d: '' }, sentBy: ['chatgpt'] },
-  truncate: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['truncate', GOOD] }, picked: START, sentBy: [], status: /NOT sent.*Nothing was filled in/ },
-  backup: { choice: { service: 'chatgpt', backup: 'claude' }, sites: { chatgpt: ['truncate', GOOD], claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], status: /by Claude/ },
-  queue: { queue: true, choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude', 'claude'], status: /Quiz 2 of 2\. 4 of 4/ },
+  truncate: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['truncate', GOOD] }, picked: START, sentBy: [], status: /Nothing was filled in.*NOT sent/ },
+  backup: { choice: { service: 'chatgpt', backup: 'claude' }, sites: { chatgpt: ['truncate', GOOD], claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], status: /All 4 filled in/, notes: /Claude suggests/ },
+  queue: { queue: true, choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude', 'claude'], status: /All 4 filled in/ },
   noimages: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['noimages', GOOD] }, picked: START, sentBy: [], status: /images could not be attached/ },
+  pictures: { path: 'quiz/x', page: PICTURES, choice: { service: 'claude' }, sites: { claude: ['ok', TWELVE] }, sentBy: ['claude', 'claude'], status: /11 filled in, 1 needs you/ },
+  assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
 };
 
 async function run(name) {
@@ -100,12 +122,13 @@ async function run(name) {
     else if (method === 'Fetch.requestPaused') {
       const u = new URL(p.request.url);
       const site = { 'chatgpt.com': 'chatgpt', 'claude.ai': 'claude', 'gemini.google.com': 'gemini' }[u.hostname];
-      let body = '', code = 200;
+      let body = '', code = 200, type = 'text/html; charset=utf-8';
       if (u.pathname === '/__sent') sent.push(JSON.parse(p.request.postData));
-      else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? ASSIGNMENTS : QUIZ;
+      else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? ASSIGNMENTS : u.pathname.endsWith('/instructions') ? INSTRUCTIONS : s.page || QUIZ;
+      else if (u.hostname.endsWith('.cloudfront.net')) { body = SVG; type = 'image/svg+xml'; }
       else if (site && p.resourceType === 'Document') body = chat(site, ...(s.sites[site] || ['ok', GOOD]));
       else code = 404;
-      await cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: code, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from(body).toString('base64') }, sessionId).catch(() => 0);
+      await cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: code, responseHeaders: [{ name: 'content-type', value: type }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, sessionId).catch(() => 0);
     }
   }
   proc.stdio[4].on('data', d => {
@@ -132,24 +155,40 @@ async function run(name) {
 
     // The choice is made in the real popup, the way a person does it.
     const popup = await attached((await open(`chrome-extension://${ext}/popup.html`)).targetId);
-    await until(() => evaluate(popup, `document.getElementById('ai-service')?.value && document.readyState==='complete'`), 10000, 'popup');
+    await until(() => evaluate(popup, `document.querySelector('#choice input[value=claude]') && document.readyState==='complete'`), 10000, 'popup');
     await sleep(300);
-    await evaluate(popup, `for(const [k,v] of Object.entries(${JSON.stringify(s.choice)})){const e=document.getElementById('ai-'+k);e.value=v;e.dispatchEvent(new Event('change'))}`);
+    await evaluate(popup, `document.querySelector('#choice input[value=${s.choice.service}]').click()`);
+    await sleep(300);
+    if (s.choice.backup) await evaluate(popup, `(()=>{const e=document.getElementById('ai-backup');e.value='${s.choice.backup}';e.dispatchEvent(new Event('change'))})()`);
     await sleep(300);
     const saved = await evaluate(popup, `QuizSettings.load()`);
     check(saved.service === s.choice.service && saved.backup === (s.choice.backup || 'none'), `popup saved ${JSON.stringify(saved)}`);
-    const shot = async (session, file) => {
+    const shot = async (session, file, dark = false) => {
       if (!SHOTS) return;
       mkdirSync(SHOTS, { recursive: true });
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] }, session);
+      await sleep(300);
       writeFileSync(join(SHOTS, `${name}-${file}.png`), Buffer.from((await cdp('Page.captureScreenshot', {}, session)).data, 'base64'));
     };
-    if (name === 'good') await shot(popup, 'popup');
+    if (name === 'good') { await shot(popup, 'popup'); await shot(popup, 'popup-dark', true); }
 
     // A chat the person already has open must be left alone.
     const own = (await open('https://chatgpt.com/')).targetId;
-    const quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.queue ? 'home/assignments' : 'quiz/x'}`)).targetId);
-    await until(() => evaluate(quiz, `!!document.getElementById('${s.queue ? 'cqs-quiz-btn' : 'cqs-start-btn'}')`), 15000, 'toolbar');
-    await evaluate(quiz, `document.getElementById('${s.queue ? 'cqs-quiz-btn' : 'cqs-start-btn'}').click()`);
+    const inPanel = "document.getElementById('csa-panel')?.shadowRoot";
+    const press = (session, button) => evaluate(session, `${inPanel}.getElementById('${button}').click()`);
+    const has = (session, button) => () => evaluate(session, `!!${inPanel}?.getElementById('${button}')`).catch(() => false);
+    const state = (session, wanted) => () => evaluate(session, `${JSON.stringify(wanted)}.includes(document.getElementById('csa-panel')?.dataset.state)`).catch(() => false);
+    if (name === 'assignment') {
+      const tab = await attached((await open('https://www.coursera.org/learn/demo/peer/abc/report/instructions')).targetId);
+      await until(state(tab, ['instructions']), 15000, 'instructions');
+    }
+    const quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.queue ? 'home/assignments' : s.path || 'quiz/x'}`)).targetId);
+    const button = s.queue ? 'all' : 'answer';
+    if (!s.queue) await until(state(quiz, ['ready']), 15000, 'panel');
+    await until(has(quiz, button), 15000, 'panel button');
+    if (['good', 'assignment'].includes(name)) await shot(quiz, 'ready');
+    if (name === 'assignment') await evaluate(quiz, `(()=>{const n=${inPanel}.getElementById('notes');n.value='The door has a bell';n.dispatchEvent(new Event('input'))})()`);
+    await press(quiz, button);
 
     // An answer that belongs to another task arrives first and must be ignored.
     await sleep(2500);
@@ -157,16 +196,37 @@ async function run(name) {
     await evaluate(popup, `chrome.tabs.query({}).then(ts=>Promise.all(ts.map(t=>chrome.tabs.sendMessage(t.id,{type:'AI_RESULT',taskId:'older-quiz',text:${JSON.stringify(stale)}}).catch(()=>0))))`);
 
     if (s.queue) {
-      const says = text => () => evaluate(quiz, `document.getElementById('cqs-status')?.textContent.includes(${JSON.stringify(text)})`).catch(() => false);
-      await until(says('Quiz 1 of 2. 4 of 4'), 40000, 'first quiz');
-      await evaluate(quiz, `document.getElementById('cqs-next-btn').click()`);
-      await until(says('Quiz 2 of 2. 4 of 4'), 40000, 'second quiz');
-    } else await until(() => evaluate(quiz, `!!document.getElementById('cqs-start-btn')`), 70000, 'finish');
-    status = await evaluate(quiz, `document.getElementById('cqs-status').textContent`);
-    const page = await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value},honor:honor.checked,submits:window.submits}})()`);
+      await until(async () => (await state(quiz, ['done'])()) && (await has(quiz, 'next')()), 40000, 'first quiz');
+      await press(quiz, 'next');
+      await sleep(1500);
+      await until(state(quiz, ['done']), 40000, 'second quiz');
+    } else {
+      if (name === 'good') await shot(quiz, 'busy');
+      await until(state(quiz, ['done', 'failed']), 90000, 'finish');
+    }
+    status = await evaluate(quiz, `${inPanel}.querySelector('[role=status]').innerText.replace(/\\n/g,' ')`);
     await shot(quiz, 'quiz');
+    if (name === 'assignment') { await evaluate(quiz, `scrollTo(0,99999)`); await shot(quiz, 'files'); }
+    const notes = await evaluate(quiz, `[...document.querySelectorAll('.csa-note')].map(n=>n.innerText).join('\\n---\\n')`);
+    if (s.notes) check(s.notes.test(notes), 'unexpected notes');
+    const page = await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:${!s.page}?{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value}:undefined,honor:!!document.getElementById('honor')?.checked,submits:window.submits||0}})()`);
+    if (name === 'pictures') {
+      check(sent.map(x => x.images.length).join() === '10,2', `pictures per message ${sent.map(x => x.images.length)}`);
+      check(/^Q11 /m.test(sent[1]?.text) && !/^Q10 /m.test(sent[1]?.text), 'second message has the wrong questions');
+      check(/\[video, not sent\]/.test(sent[0]?.text) && /video, could not be sent/.test(notes), 'the video was not flagged');
+    }
+    if (name === 'assignment') {
+      const a = await evaluate(quiz, `({title:title.value,rich:rich.innerText,own:own.value,link:link.value,uploads:window.uploads,files:f1.files.length,buttons:[...document.querySelectorAll('.csa-note button')].map(b=>b.textContent)})`);
+      check(a.title === 'A warm welcome' && /greets people at the door/.test(a.rich), `text parts ${JSON.stringify(a)}`);
+      check(a.own === 'My own words' && a.link === '' && a.uploads === 0 && a.files === 0, `touched something it must not: ${JSON.stringify(a)}`);
+      check(a.buttons.includes('Download notes.txt') && a.buttons.includes('Download report.txt'), `buttons ${a.buttons}`);
+      check(/asks for \.pdf/.test(notes) && /Take a photo/.test(notes) && /1 place marked/.test(notes), 'notes miss the PDF, photo or [YOUR ...] advice');
+      const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
+      for (const part of ['INTRODUCTION OF 100 WORDS', 'The door has a bell', 'Q4 [FILE: .txt]', 'Upload your notes as a text file']) check(p.includes(part), `prompt lacks ${part}`);
+      check(!/^Q7/m.test(p) && !p.includes('Search'), 'prompt has the link or the search box');
+    }
 
-    check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);
+    if (!s.page) check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);
     check(page.honor === false, 'honor pledge was ticked');
     check(page.submits === 0, `submit was clicked ${page.submits} times`);
     check(JSON.stringify(sent.map(x => x.site)) === JSON.stringify(s.sentBy), `sent by ${JSON.stringify(sent.map(x => x.site))}`);
