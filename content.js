@@ -51,9 +51,42 @@
     if (kind === 'assignment') return showAssignment();
     if (kind === 'review') return showReview();
     if (queue?.phase === 'collect' && /\/home\/(assignments|grades)/.test(location.pathname)) return collect(queue);
+    return showCourse([{ id: 'all', label: 'Go through graded work', run: startQueue }]);
+  }
+
+  // ─── The course: what is left, and when it is due ──────────────────────────
+  async function showCourse(drafting) {
+    const slug = courseSlug();
+    const here = location.href;
+    const onGrades = /\/home\/(assignments|grades)/.test(location.pathname);
+    const grades = `https://www.coursera.org/learn/${slug}/home/assignments`;
+    if (onGrades && await until(CourseToday.any, 12000)) {
+      await delay(1000); // the rows fill in after the links appear
+      if (location.href !== here || run) return;
+      await CourseToday.save(slug, CourseToday.read(isFinished));
+    }
+    const known = await CourseToday.load(slug);
+    if (location.href !== here || run) return;
+    const more = { label: 'Draft with AI', actions: drafting };
+    // Away from the Grades page the panel starts small, so it does not cover the lesson.
+    const small = !onGrades;
+    if (!known?.items.length) {
+      return QuizPanel.show({
+        state: 'course', heading: 'See what is left', detail: 'Your Grades page lists every graded item. The panel turns it into a short list with due dates.', small, more,
+        actions: onGrades ? [] : [{ id: 'grades', label: 'Open Grades', main: true, run: () => { location.href = grades; } }],
+      });
+    }
+    const left = known.items.filter(i => !i.done);
+    const next = left[0];
+    const late = next && CourseToday.when(next.due);
     QuizPanel.show({
-      state: 'course', heading: 'Open a quiz or assignment', detail: 'Or go through your unfinished graded work one by one.',
-      choice: true, actions: [{ id: 'all', label: 'Go through graded work', main: true, run: startQueue }],
+      state: 'course', small, more: left.length ? more : null,
+      heading: left.length ? `${many(left.length, 'thing')} left` : 'All graded work is done',
+      pill: next ? `${left.length} left. ${late.text.replace(/, .*/, '')}` : 'All done',
+      progress: { done: known.items.length - left.length, all: known.items.length },
+      items: left.map(i => ({ title: i.title, kind: i.kind, ...CourseToday.when(i.due), url: i.url })),
+      lines: onGrades ? [] : [`From your Grades page, ${new Date(known.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`],
+      actions: onGrades ? [] : [{ id: 'grades', label: 'Check Grades again', run: () => { location.href = grades; } }],
     });
   }
 

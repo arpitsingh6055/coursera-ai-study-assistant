@@ -10,7 +10,7 @@ QuizSettings.controls(document.getElementById('choice'), true);
     quiz: 'A quiz is open. The panel on the page suggests answers.',
     assignment: 'An assignment is open. The panel on the page writes a draft.',
     review: 'A classmate’s work is open. The panel lists what is left to judge.',
-    course: 'Open a quiz or assignment in this course.',
+    course: 'The panel shows what is left in this course and when it is due.',
     none: 'Open a quiz or assignment in one of your courses.',
   };
   // Nothing answers on other sites, or on a Coursera tab that was open before the extension was loaded.

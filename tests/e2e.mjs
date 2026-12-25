@@ -39,6 +39,11 @@ const REVIEW = `<!doctype html><meta charset=utf-8><body><div data-testid="cours
 <section><h3>Is there a concrete detail?</h3><p>Classmate: The door has a bell.</p><label><input type=radio name=r2>0 points</label><label><input type=radio name=r2>1 point</label></section>
 <section><h3>What could be better?</h3><textarea id=comment></textarea></section><button id=sub>Submit review</button></div><script>window.submits=0;sub.onclick=()=>window.submits++</script>`;
 
+// The Grades page as Coursera lays it out: rows of cells, and the assignment's two parts under one title.
+const row = (link, name, status, date) => `<div role=row><div role=cell><a href="/learn/demo/${link}">${name}</a></div><div role=cell>${status}</div><div role=cell><p>${date}</p><p>11:59 PM PST</p></div></div>`;
+const LANDING = `<!doctype html><meta charset=utf-8><body style="height:900px"><h1>Grades</h1><div role=rowgroup>${row('assignment-submission/a/one', 'Pay basics', 'Passed', 'Jan 4, 2099')}${row('assignment-submission/b/two', 'Hiring basics', '--', 'Jan 13, 2099')}
+<div role=presentation><div role=row><div>Your HR Landscape</div><p>Submit your assignment and review 3 peers' assignments to get your grade.</p></div>${row('peer/abc/report', 'Submit your assignment', '--', 'Jan 8, 2099')}${row('peer/abc/report/give-feedback', "Review 3 peers' assignments.", '--', 'Jan 11, 2099')}</div></div>`;
+
 // Ten pictures fit in one message, so twelve need two. All but the first are lazy and far down the page.
 const PICTURES = `<!doctype html><meta charset=utf-8><body><main>${Array.from({ length: 12 }, (_, i) => `<section style="margin-bottom:1500px"><p>Which shape is in picture ${i + 1}?</p><img loading=lazy src="https://d3njjcbhbojbot.cloudfront.net/p${i}.svg">
 ${i === 4 ? '<video width=200 height=100></video>' : ''}<label><input type=radio name=q${i}>square</label><label><input type=radio name=q${i}>circle</label></section>`).join('')}</main>`;
@@ -102,6 +107,7 @@ const SCENARIOS = {
   pictures: { path: 'quiz/x', page: PICTURES, choice: { service: 'claude' }, sites: { claude: ['ok', TWELVE] }, sentBy: ['claude', 'claude'], status: /11 filled in, 1 needs you/ },
   audio: { path: 'quiz/x', page: AUDIO, choice: { service: 'gemini' }, sites: { gemini: ['ok', TWO] }, sentBy: ['gemini'], status: /All 2 filled in/ },
   audioclaude: { path: 'quiz/x', page: AUDIO, choice: { service: 'claude' }, sites: { claude: ['ok', TWO] }, sentBy: ['claude'], status: /1 filled in, 1 needs you/, notes: /Gemini can listen/ },
+  landing: { landing: true, choice: { service: 'gemini' }, sites: {}, sentBy: [], status: /3 things left/ },
   graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 of 3 parts done/ },
   update: { choice: { service: 'gemini' }, sites: {}, picked: START, sentBy: [], status: /4 questions/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
@@ -145,7 +151,7 @@ async function run(name) {
       const site = { 'chatgpt.com': 'chatgpt', 'claude.ai': 'claude', 'gemini.google.com': 'gemini' }[u.hostname];
       let body = '', code = 200, type = 'text/html; charset=utf-8';
       if (u.pathname === '/__sent') sent.push(JSON.parse(p.request.postData));
-      else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? (s.graded ? GRADED : ASSIGNMENTS) : u.pathname.endsWith('/give-feedback') ? REVIEW : /\/(instructions|abc\/report)$/.test(u.pathname) ? INSTRUCTIONS : s.page || QUIZ;
+      else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? (s.landing ? LANDING : s.graded ? GRADED : ASSIGNMENTS) : u.pathname.endsWith('/give-feedback') ? REVIEW : /\/(instructions|abc\/report)$/.test(u.pathname) ? INSTRUCTIONS : s.page || QUIZ;
       else if (u.hostname.endsWith('.cloudfront.net')) { body = u.pathname.endsWith('.mp3') ? 'ID3 stand-in' : SVG; type = u.pathname.endsWith('.mp3') ? 'audio/mpeg' : 'image/svg+xml'; }
       else if (u.pathname === '/subs.vtt') { body = VTT; type = 'text/vtt'; }
       else if (site && p.resourceType === 'Document') body = chat(site, ...(s.sites[site] || ['ok', GOOD]));
@@ -177,7 +183,7 @@ async function run(name) {
     }
     // The update test changes files, so it works on a copy.
     const folder = name === 'update' ? join(dir, 'copy') : ROOT;
-    if (name === 'update') for (const f of ['manifest.json', 'icons', ...'background settings extract panel content ai_bridge popup options'.split(' ').map(n => n + '.js'), 'popup.html', 'options.html', 'ui.css', 'page.css']) cpSync(join(ROOT, f), join(folder, f), { recursive: true });
+    if (name === 'update') for (const f of ['manifest.json', 'icons', ...'background settings extract panel today content ai_bridge popup options'.split(' ').map(n => n + '.js'), 'popup.html', 'options.html', 'ui.css', 'page.css']) cpSync(join(ROOT, f), join(folder, f), { recursive: true });
     const { id: ext } = await cdp('Extensions.loadUnpacked', { path: folder });
     const open = url => cdp('Target.createTarget', { url });
     const attached = targetId => until(() => find(t => t.targetId === targetId), 10000, 'page session');
@@ -216,21 +222,38 @@ async function run(name) {
       edit('manifest.json', /"version": "[^"]+"/, '"version": "99.0.0"');
       edit('content.js', "label: 'Suggest answers'", "label: 'From the new copy'");
     }
-    const quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.queue || s.graded ? 'home/assignments' : s.path || 'quiz/x'}`)).targetId);
-    const button = s.queue || s.graded ? 'all' : 'answer';
+    const quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.landing || s.queue || s.graded ? 'home/assignments' : s.path || 'quiz/x'}`)).targetId);
+    const button = s.landing || s.queue || s.graded ? 'all' : 'answer'; // s.landing presses nothing, it only looks
     if (button !== 'all') await until(state(quiz, ['ready']), 15000, 'panel');
     await until(has(quiz, button), 15000, 'panel button');
     if (name === 'update') await until(() => evaluate(quiz, `${inPanel}.getElementById('answer').textContent==='From the new copy'`).catch(() => false), 20000, 'the new copy to run');
     if (['good', 'assignment'].includes(name)) await shot(quiz, 'ready');
     if (name === 'assignment') await evaluate(quiz, `(()=>{const n=${inPanel}.getElementById('notes');n.value='The door has a bell';n.dispatchEvent(new Event('input'))})()`);
-    if (name !== 'update') await press(quiz, button);
+    if (name !== 'update' && !s.landing) await press(quiz, button);
 
     // An answer that belongs to another task arrives first and must be ignored.
     await sleep(2500);
     const stale = GOOD.replace('"q":1,"a":["A"]', '"q":1,"a":["B"]');
     if (name !== 'update') await evaluate(popup, `chrome.tabs.query({}).then(ts=>Promise.all(ts.map(t=>chrome.tabs.sendMessage(t.id,{type:'AI_RESULT',taskId:'older-quiz',text:${JSON.stringify(stale)}}).catch(()=>0))))`);
 
-    if (s.graded) {
+    if (s.landing) {
+      const local = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const look = session => evaluate(session, `(r=>({items:[...r.querySelectorAll('.items a')].map(a=>[a.querySelector('strong').textContent,a.querySelector('.what span').textContent,a.querySelector('.what span:last-child').textContent.split(',')[0],new URL(a.href).pathname]),bar:r.querySelectorAll('.bar .done').length+' of '+r.querySelectorAll('.bar span').length,draft:r.querySelector('details')?.open}))(${inPanel})`);
+      const first = await look(quiz);
+      const due = d => `Due ${local(`${d}, 2099 11:59 PM PST`)}`;
+      check(JSON.stringify(first.items) === JSON.stringify([
+        ['Your HR Landscape', 'Assignment', due('Jan 8'), '/learn/demo/peer/abc/report'],
+        ['Your HR Landscape', "Review 3 peers' assignments", due('Jan 11'), '/learn/demo/peer/abc/report/give-feedback'],
+        ['Hiring basics', 'Quiz', due('Jan 13'), '/learn/demo/assignment-submission/b/two']]), `list ${JSON.stringify(first.items)}`);
+      check(first.bar === '1 of 4' && first.draft === false, `progress ${first.bar}, drafting open ${first.draft}`);
+      await shot(quiz, 'grades');
+      const lesson = await attached((await open('https://www.coursera.org/learn/demo/lecture/x/a-lesson')).targetId);
+      await until(() => evaluate(lesson, `${inPanel}.querySelector('.panel.closed')?.innerText.trim()==='3 left. ${due('Jan 8')}'`).catch(() => false), 15000, 'the small panel on a lesson');
+      await shot(lesson, 'lesson-small');
+      await evaluate(lesson, `${inPanel}.querySelector('button').click()`);
+      check((await look(lesson)).items.length === 3, 'the list did not open on a lesson');
+      await shot(lesson, 'lesson-open');
+    } else if (s.graded) {
       const at = path => () => evaluate(quiz, `location.pathname===${JSON.stringify(path)}`).catch(() => false);
       await until(async () => (await at('/learn/demo/peer/abc/report/submit')()) && (await state(quiz, ['done'])()) && (await has(quiz, 'next')()), 45000, 'draft on the submission form');
       const draft = await evaluate(quiz, `({title:title.value,rich:rich.innerText,own:own.value,honor:honor.checked,submits:window.submits,panel:${inPanel}.querySelector('.panel').innerText})`);
@@ -261,7 +284,7 @@ async function run(name) {
     if (name === 'assignment') { await evaluate(quiz, `scrollTo(0,99999)`); await shot(quiz, 'files'); }
     const notes = await evaluate(quiz, `[...document.querySelectorAll('.csa-note')].map(n=>n.innerText).join('\\n---\\n')`);
     if (s.notes) check(s.notes.test(notes), 'unexpected notes');
-    const page = await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:${!s.page}?{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value}:undefined,honor:!!document.getElementById('honor')?.checked,submits:window.submits||0}})()`);
+    const page = s.landing ? { honor: false, submits: 0 } : await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:${!s.page}?{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value}:undefined,honor:!!document.getElementById('honor')?.checked,submits:window.submits||0}})()`);
     if (name.startsWith('audio')) {
       const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
       check(p.includes('what is said: I would like a cup of tea]'), 'captions are missing');
@@ -284,7 +307,7 @@ async function run(name) {
       check(!/^Q7/m.test(p) && !/Search|Course menu|Ask your question/.test(p), 'prompt has the link, menu, chat or search box');
     }
 
-    if (!s.page) check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);
+    if (!s.page && !s.landing) check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);
     check(page.honor === false, 'honor pledge was ticked');
     check(page.submits === 0, `submit was clicked ${page.submits} times`);
     check(JSON.stringify(sent.map(x => x.site)) === JSON.stringify(s.sentBy), `sent by ${JSON.stringify(sent.map(x => x.site))}`);
