@@ -18,11 +18,13 @@ When the files in the folder are updated, the extension reloads itself the next 
 
 ## Use
 
-A panel appears on Coursera quiz and assignment pages.
+A panel appears on Coursera course pages.
+
+**What is left:** on your Grades page the panel lists unfinished graded work by due date, in your own time zone. Click an item to open it. On lessons it stays small and shows the next due date.
 
 **Quiz:** choose the AI and click **Suggest answers**. Yellow boxes in the panel are filled in, dashed ones need you. Click a number to go to that question. Check everything, then submit the quiz yourself.
 
-**All graded work:** on a course page, click **Go through graded work**. It opens each unfinished quiz, assignment and classmate review from your Grades page, one at a time. For an assignment it also writes the draft into the empty boxes. You finish and submit each one yourself.
+**All graded work:** on a course page, open **Draft with AI** in the panel and click **Go through graded work**. It opens each unfinished quiz, assignment and classmate review from your Grades page, one at a time. For an assignment it also writes the draft into the empty boxes. You finish and submit each one yourself.
 
 **Classmate reviews:** the panel lists the criteria and comments you still have to fill in and jumps to each one. You read the work, choose the scores and write the comments. Your classmate's work is not sent to an AI.
 
@@ -64,6 +66,7 @@ Questions, assignment text, your notes and pictures go to the AI site you choose
 | `content.js` | Quiz and assignment steps, quiz list, filling in |
 | `extract.js` | Finds and reads questions, checks answers |
 | `panel.js`, `ui.css`, `page.css` | The panel and its look |
+| `today.js` | Reads the Grades page for what is left and when it is due |
 | `ai_bridge.js` | Works the ChatGPT, Claude and Gemini pages |
 | `background.js` | Opens the AI tab and passes the task and answer |
 | `settings.js`, `popup.*`, `options.*` | Your choice of AI |
