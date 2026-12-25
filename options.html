@@ -1,39 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Settings: Coursera AI Study Assistant</title>
-  <link rel="stylesheet" href="popup.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Assistant settings</title>
+  <link rel="stylesheet" href="ui.css">
 </head>
-
-<body class="options">
-  <main>
-    <h1>Settings</h1>
-    <section>
-      <label class="field" for="ai-service"><span>AI to ask</span>
-        <select id="ai-service">
-          <option value="chatgpt">ChatGPT</option>
-          <option value="claude">Claude</option>
-          <option value="gemini">Gemini</option>
-        </select>
-      </label>
-      <label class="field" for="ai-backup"><span>If it fails, ask</span>
-        <select id="ai-backup">
-          <option value="none">Nobody</option>
-          <option value="chatgpt">ChatGPT</option>
-          <option value="claude">Claude</option>
-          <option value="gemini">Gemini</option>
-        </select>
-      </label>
-      <label class="check" for="ai-thinking"><input type="checkbox" id="ai-thinking"><span>Use its thinking mode when offered (slower)</span></label>
-      <p class="note">The exact model is the one your account uses for new chats on that site.</p>
-      <p class="note">Changes are saved at once.</p>
-    </section>
+<body class="ui options">
+  <main class="stack">
+    <h1>Study Assistant settings</h1>
+    <div class="stack" id="choice"></div>
+    <p class="small">The model is the one your account uses for new chats</p>
   </main>
   <script src="settings.js"></script>
   <script src="options.js"></script>
 </body>
-
 </html>

@@ -1,8 +1,8 @@
 # Coursera AI Study Assistant
 
-Chrome extension that reads Coursera quiz questions, asks ChatGPT, Claude or Gemini in your own browser tab, and shows suggested answers for you to review. No API key needed.
+Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own browser tab, and shows suggestions for you to review. No API key needed.
 
-It fills in the suggestions and then stops. It never ticks the honor pledge and never submits. AI answers can be wrong, so check each one, and follow your course's rules on AI help.
+It fills in the suggestions and then stops. It never ticks the honor pledge, never uploads a file and never submits. AI answers can be wrong, so check each one, and follow your course's rules on AI help.
 
 ## Install
 
@@ -14,19 +14,30 @@ It fills in the suggestions and then stops. It never ticks the honor pledge and 
 
 ## Use
 
-1. Click the extension icon and choose the AI. You can also choose a second one to ask if the first fails.
-2. Open a quiz and click **Answer this quiz**.
-3. Check the suggestions, then submit the quiz yourself.
+A panel appears on Coursera quiz and assignment pages.
 
-**Go through all quizzes** opens your unfinished quizzes one at a time. After you review and submit one, click **Next quiz**.
+**Quiz:** choose the AI and click **Suggest answers**. Yellow boxes in the panel are filled in, dashed ones need you. Click a number to go to that question. Check everything, then submit the quiz yourself.
 
-The extension chooses the site, and its thinking mode where the site offers one. The exact model is the one your account uses for new chats there.
+**All quizzes:** on a course page, click **Go through all quizzes**. It opens your unfinished quizzes one at a time and waits for you to submit each one.
 
-## What it does for each quiz
+**Assignment:** open the instructions tab first, then the tab where you hand in your work. Add your own notes and click **Write a draft**.
 
-- Reads the full question, with code layout, tables, formulas and pictures.
+- Text parts are filled in. Anything you already wrote is left alone.
+- A part that wants a text-type file (txt, md, csv, code and similar) gets a draft you can download, check and upload.
+- A part that wants a PDF, Word file or similar gets a plain text draft to finish in an editor.
+- Photos, screenshots, recordings and links are left to you.
+- The AI marks what only you can know as `[YOUR ...]`.
+
+Click the extension icon to choose a second AI to ask if the first fails, or longer thinking where the site offers it. The exact model is the one your account uses for new chats.
+
+## Pictures
+
+Every picture in a question or option is attached and named, so the AI knows where it belongs. More than ten pictures are split over several messages. If a picture cannot be read, or a question has a video, the question gets a warning.
+
+## How it stays reliable
+
 - Opens a new AI tab in the background and leaves your own chats alone.
-- Sends only if the complete questions and every readable picture are in the message box.
+- Sends only if the complete text and every readable picture are in the message box.
 - Accepts only the answer that belongs to this quiz.
 - Leaves a question blank, with a note, when the answer is missing or unclear.
 
@@ -34,21 +45,18 @@ If something fails, the AI tab stays open so you can see why.
 
 ## Privacy
 
-Quiz questions and their pictures go to the AI site you choose, through your own account, and appear in your chat history there. Your settings stay in your browser. There is no other server.
+Questions, assignment text, your notes and pictures go to the AI site you choose, through your own account, and appear in your chat history there. Your settings stay in your browser. There is no other server.
 
 ## Files
 
 | File | Job |
 |---|---|
-| `content.js` | Toolbar, quiz queue, filling in answers |
-| `extract.js` | Reads questions and checks answers |
+| `content.js` | Quiz and assignment steps, quiz list, filling in |
+| `extract.js` | Finds and reads questions, checks answers |
+| `panel.js`, `ui.css`, `page.css` | The panel and its look |
 | `ai_bridge.js` | Works the ChatGPT, Claude and Gemini pages |
 | `background.js` | Opens the AI tab and passes the task and answer |
 | `settings.js`, `popup.*`, `options.*` | Your choice of AI |
 | `tests/e2e.mjs` | Runs the real extension on stand-in pages |
 
 Run the test with `node tests/e2e.mjs`. It needs Node 22 or later and Google Chrome.
-
-## Credit
-
-Based on [Coursera Quiz AI Solver](https://github.com/aburahatsabir/coursera-quiz-ai-solver) by Abu Rahat Sabir.

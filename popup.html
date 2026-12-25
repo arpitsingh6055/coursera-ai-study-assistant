@@ -1,44 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Coursera AI Study Assistant</title>
-  <link rel="stylesheet" href="popup.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Assistant</title>
+  <link rel="stylesheet" href="ui.css">
 </head>
-
-<body class="popup">
-  <main>
-    <h1>Coursera AI Study Assistant</h1>
-    <section>
-      <label class="field" for="ai-service"><span>AI to ask</span>
-        <select id="ai-service">
-          <option value="chatgpt">ChatGPT</option>
-          <option value="claude">Claude</option>
-          <option value="gemini">Gemini</option>
-        </select>
-      </label>
-      <label class="field" for="ai-backup"><span>If it fails, ask</span>
-        <select id="ai-backup">
-          <option value="none">Nobody</option>
-          <option value="chatgpt">ChatGPT</option>
-          <option value="claude">Claude</option>
-          <option value="gemini">Gemini</option>
-        </select>
-      </label>
-      <label class="check" for="ai-thinking"><input type="checkbox" id="ai-thinking"><span>Use its thinking mode when offered (slower)</span></label>
-      <p class="note">The exact model is the one your account uses for new chats on that site.</p>
-    </section>
-    <section>
-      <button type="button" class="main" id="solve-all-btn">Answer this quiz</button>
-      <button type="button" id="auto-solve-btn">Go through all quizzes</button>
-      <p class="note" id="message" role="status">You check the answers and submit. The extension never submits for you.</p>
-    </section>
-    <footer>Based on Coursera Quiz AI Solver by <a href="https://github.com/aburahatsabir/coursera-quiz-ai-solver" target="_blank" rel="noopener">Abu Rahat Sabir</a></footer>
+<body class="ui popup">
+  <main class="stack">
+    <h1>Study Assistant</h1>
+    <div class="stack" id="choice"></div>
+    <p class="small">The model is the one your account uses for new chats</p>
+    <button type="button" class="main" id="open" hidden>Show the panel</button>
+    <p id="message" role="status"></p>
   </main>
   <script src="settings.js"></script>
   <script src="popup.js"></script>
 </body>
-
 </html>

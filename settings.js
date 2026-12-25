@@ -1,4 +1,4 @@
-// settings.js — the person's AI choice. Shared by the popup, the settings page and content.js.
+// settings.js — the person's AI choice, and the controls for it (panel, popup and settings page).
 (function () {
   'use strict';
 
@@ -12,32 +12,54 @@
     return { service: s.service, backup: s.backup, thinking: s.thinking === true };
   }
 
-  async function load() {
-    return clean((await chrome.storage.local.get('aiChoice')).aiChoice);
-  }
+  const load = async () => clean((await chrome.storage.local.get('aiChoice')).aiChoice);
 
-  async function save(settings) {
-    const next = clean(settings);
+  async function save(change) {
+    const next = clean({ ...(await load()), ...change });
     await chrome.storage.local.set({ aiChoice: next });
     return next;
   }
 
-  /** Connects the three controls (#ai-service, #ai-backup, #ai-thinking); every change is saved at once. */
-  async function bindForm(doc) {
-    const service = doc.getElementById('ai-service');
-    const backup = doc.getElementById('ai-backup');
-    const thinking = doc.getElementById('ai-thinking');
-    const show = s => {
-      service.value = s.service;
-      for (const o of backup.options) o.disabled = o.value === s.service;
-      backup.value = s.backup;
-      thinking.checked = s.thinking;
-    };
-    show(await load());
-    const store = async () =>
-      show(await save({ service: service.value, backup: backup.value, thinking: thinking.checked }));
-    for (const el of [service, backup, thinking]) el.addEventListener('change', store);
+  /** Small DOM builder. Strings always become text, never markup. */
+  function h(tag, props = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k in el && typeof v !== 'string') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    el.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+    return el;
   }
 
-  globalThis.QuizSettings = { SERVICES, load, save, bindForm };
+  /** Fills `root` with the AI choice; `full` adds the backup and thinking settings. */
+  async function controls(root, full) {
+    const group = `ai-${Math.random().toString(36).slice(2)}`;
+    const draw = s => {
+      const pick = h('div', { class: 'segments', role: 'radiogroup', 'aria-label': 'AI to ask' },
+        Object.entries(SERVICES).map(([id, name]) =>
+          h('label', {}, h('input', { type: 'radio', name: group, value: id, checked: id === s.service, onchange: () => save({ service: id }) }), h('span', {}, name))));
+      const more = full && [
+        h('label', { class: 'row' }, h('span', {}, 'If it fails, ask'),
+          h('select', { id: 'ai-backup', onchange: e => save({ backup: e.target.value }) },
+            h('option', { value: 'none', selected: s.backup === 'none' }, 'No one'),
+            Object.entries(SERVICES).filter(([id]) => id !== s.service).map(([id, name]) => h('option', { value: id, selected: id === s.backup }, name)))),
+        h('label', { class: 'row' }, h('span', {}, 'Think longer when offered'),
+          h('input', { type: 'checkbox', id: 'ai-thinking', checked: s.thinking, onchange: e => save({ thinking: e.target.checked }) })),
+      ];
+      const focused = (root.getRootNode().activeElement || document.activeElement)?.value;
+      const had = root.contains(root.getRootNode().activeElement);
+      root.replaceChildren(pick, ...(more || []));
+      if (had) [...root.querySelectorAll('input, select')].find(i => i.value === focused)?.focus();
+    };
+    draw(await load());
+    const changed = (c, area) => {
+      if (!root.isConnected) chrome.storage.onChanged.removeListener(changed);
+      else if (area === 'local' && c.aiChoice) draw(clean(c.aiChoice.newValue));
+    };
+    chrome.storage.onChanged.addListener(changed);
+  }
+
+  globalThis.QuizSettings = { SERVICES, load, save, controls, h };
 })();

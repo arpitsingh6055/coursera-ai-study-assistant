@@ -1,15 +1,22 @@
-// popup.js — choose the AI and start on the open Coursera tab
-QuizSettings.bindForm(document);
+// popup.js — the AI choice, and what can be done on the open tab
+QuizSettings.controls(document.getElementById('choice'), true);
 
-async function start(type) {
+(async () => {
+  const message = document.getElementById('message');
+  const open = document.getElementById('open');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  try {
-    await chrome.tabs.sendMessage(tab.id, { type });
+  const page = await chrome.tabs.sendMessage(tab.id, { type: 'PAGE_INFO' }).catch(() => null);
+  const text = {
+    quiz: 'A quiz is open. The panel on the page suggests answers.',
+    assignment: 'An assignment is open. The panel on the page writes a draft.',
+    course: 'Open a quiz or assignment in this course.',
+    none: 'Open a quiz or assignment in one of your courses.',
+  };
+  // Nothing answers on other sites, or on a Coursera tab that was open before the extension was loaded.
+  message.textContent = page ? text[page.kind] : 'Open a Coursera course, or reload it if it is already open.';
+  open.hidden = !page || page.kind === 'none';
+  open.addEventListener('click', async () => {
+    await chrome.tabs.sendMessage(tab.id, { type: 'OPEN_PANEL' }).catch(() => undefined);
     window.close();
-  } catch {
-    // Nothing answers on other sites, or on a Coursera tab that was open before the extension was loaded.
-    document.getElementById('message').textContent = 'Open a Coursera course page, reload it once, then try again.';
-  }
-}
-document.getElementById('solve-all-btn').addEventListener('click', () => start('TRIGGER_SOLVE_ALL'));
-document.getElementById('auto-solve-btn').addEventListener('click', () => start('TRIGGER_START'));
+  });
+})();
