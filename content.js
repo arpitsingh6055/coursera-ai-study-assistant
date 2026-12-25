@@ -118,7 +118,7 @@
     '[SINGLE-CHOICE]: exactly one letter.',
     '[MULTI-SELECT]: every correct letter.',
     '[TEXT]: only the value if a value is asked for, otherwise 1 to 2 sentences, unless the question sets a length.',
-    'If a question cannot be answered from what is given, return an empty list for it. Do not guess what is missing.',
+    'Use your knowledge of the subject. Return an empty list only when something the question needs, such as a picture or a text, is missing.',
   ];
 
   // ─── Assignments ───────────────────────────────────────────────────────────
@@ -246,7 +246,7 @@
       '[FILE]: write the complete contents of the file in "content" and a fitting file name in "name". Use only the listed extensions.',
       'If the file must be something only the student can make, such as a screenshot, photo or recording, use "file": null and say in "note" what to make.');
     lines.push(
-      'Pictures are attached. "[image Q2-1]" means the attached file Q2-1.png. A question may refer to a picture of an earlier question.',
+      'Pictures are attached. "[image Q2-1]" means the attached file named Q2-1. A question may refer to a picture of an earlier question.',
       'Reply with one ```json code block and nothing else, in this form:',
       `{"answers": [{"q": 1, "a": ["A"]}, {"q": 2, "a": ["text"]}${has('file') ? ', {"q": 3, "file": {"name": "report.txt", "content": "..."}}, {"q": 4, "file": null, "note": "..."}' : ''}]}`, '');
     if (about?.text) lines.push('ASSIGNMENT', named(about.text, 'P', about.failed), '');
