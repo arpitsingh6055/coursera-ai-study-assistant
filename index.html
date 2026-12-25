@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Assistant: a second opinion on every Coursera question</title>
+  <meta name="description" content="A free Chrome extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own account, and puts suggestions beside each question for you to check.">
+  <meta property="og:title" content="Study Assistant: a second opinion on every question">
+  <meta property="og:description" content="Suggestions beside each Coursera question, from the AI you already use. You check them and you submit.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="assets/icon-48.png">
+  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+  <script>document.documentElement.classList.add('js')</script>
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg hidden>
+  <symbol id="i-read" viewBox="0 0 24 24"><path d="M4 5.5c3-1.200 5.500-.8 8 1 2.500-1.800 5-2.200 8-1V18c-3-1.200-5.500-.8-8 1-2.500-1.800-5-2.200-8-1zM12 6.500V19"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M20 4 3.500 10.500l6.500 3 3 6.500zM10 13.500 20 4"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="m14 4 6 6-8.500 8.500H7L5.500 17v-4.500zM4 21h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5h14v-5"/></symbol>
+  <symbol id="i-tab" viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 10h18M9 6v4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.500 14.500 14.500 9.500M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2"/></symbol>
+  <symbol id="i-gap" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" stroke-dasharray="3.500 3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></symbol>
+  <symbol id="i-no" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.500-4.500M12 15l-4.500-4.500M5 20h14"/></symbol>
+</svg>
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="30" height="30">Study Assistant</a>
+    <div class="links">
+      <a href="#how">How it works</a><a href="#demo">Demo</a><a href="#reads">What it reads</a><a href="#limits">Where it stops</a><a href="#privacy">Privacy</a>
+      <a class="btn primary small" href="#install">Get the extension</a>
+    </div>
+  </div>
+  <i class="progress" aria-hidden="true"></i>
+</nav>
+
+<main id="main">
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <a class="announce" href="#install"><span class="tri" aria-hidden="true"><i></i><i></i><i></i></span>ChatGPT, Claude or Gemini, in your own account</a>
+      <h1>A second opinion on <em>every question.</em></h1>
+      <p class="lead">Study Assistant reads your Coursera quiz or assignment, asks the AI you already use, and puts a suggestion beside each question. You check it against what you know.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Get it free for Chrome</a>
+        <a class="btn ghost" href="#demo">See how it works</a>
+      </div>
+      <p class="fine">Free. No API key. You review and submit everything yourself.</p>
+    </div>
+    <div class="hero-visual">
+      <div class="scn play-once" id="hero-scene" data-scene="hero"></div>
+      <div class="hero-ctl">
+        <div class="seg" role="group" aria-label="AI shown in the preview">
+          <button type="button" data-ai="ChatGPT" aria-pressed="false">ChatGPT</button><button type="button" data-ai="Claude" aria-pressed="true">Claude</button><button type="button" data-ai="Gemini" aria-pressed="false">Gemini</button>
+        </div>
+        <button type="button" class="replay" id="replay">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <aside class="rule reveal" aria-label="Coursera's rule on AI">
+      <b>Know the rule first.</b>
+      <p>Coursera’s quiz page warns that submitting work created with AI tools <mark>“may result in course failure or account deactivation”</mark>. Use the suggestions to study and check yourself, and follow your course’s rules on AI help.</p>
+    </aside>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="center reveal">
+      <h2>It does the asking. You do the <em>deciding.</em></h2>
+      <p class="lead">Copying questions into a chat one at a time is slow, and the pictures get lost. The extension carries them over and brings the answers back. The last three steps stay yours.</p>
+    </div>
+    <div class="flow">
+      <div class="reveal"><span class="fic"><svg><use href="#i-read"/></svg></span><i>It does</i><b>Read</b><span>Every question, option, picture and caption on the page.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-send"/></svg></span><i>It does</i><b>Ask</b><span>In a new tab of the AI you chose, signed in as you.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-mark"/></svg></span><i>It does</i><b>Suggest</b><span>Marks each suggestion on the page and leaves a note.</span></div>
+      <div class="you reveal"><span class="fic"><svg><use href="#i-check"/></svg></span><i>You do</i><b>Check</b><span>AI answers can be wrong. Compare each one with your notes.</span></div>
+      <div class="you reveal"><span class="fic"><svg><use href="#i-pen"/></svg></span><i>You do</i><b>Finish</b><span>Change answers, fill the gaps, write in your own words.</span></div>
+      <div class="you reveal"><span class="fic"><svg><use href="#i-hand"/></svg></span><i>You do</i><b>Hand in</b><span>The honor pledge and the Submit button are only yours.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="reveal">
+      <h2>One practice quiz, <em>start to finish.</em></h2>
+      <p class="lead">The scenes are drawn from the extension. Open the real screen under each one to see it running on a sample page.</p>
+    </div>
+    <div class="walk">
+      <div class="walk-steps">
+        <article class="ws" data-i="0"><span class="num">Step 1</span><h3>Pick who to ask</h3><p>A small panel appears on quiz and assignment pages. It counts the questions, says how many pictures will go along, and lets you choose ChatGPT, Claude or Gemini.</p><span class="tagline">No API key to paste</span><div class="inline"></div></article>
+        <article class="ws" data-i="1"><span class="num">Step 2</span><h3>The whole question goes over</h3><p>A new tab opens in the background and your own chats are left alone. Pictures are attached and named, so the AI knows which question each one belongs to.</p><p>The message is sent only when the full text and every readable picture are in the box.</p><span class="tagline">Stop it at any time</span><div class="inline"></div></article>
+        <article class="ws" data-i="2"><span class="num">Step 3</span><h3>Suggestions land beside each question</h3><p>The suggested option is marked in yellow, with a note saying which AI it came from. Disagree? Click another option, as you always would.</p><span class="tagline">Marked, never hidden</span><div class="inline"></div></article>
+        <article class="ws" data-i="3"><span class="num">Step 4</span><h3>See what still needs you</h3><p>Yellow boxes are filled in. Dashed boxes need you, because the answer was missing or unclear or something could not be sent. Click a number to jump to that question.</p><span class="tagline">A gap stays a gap</span><div class="inline"></div></article>
+        <article class="ws" data-i="4"><span class="num">Assignments</span><h3>A first draft with the gaps marked</h3><p>Add your own notes and ask for a draft. The AI is told not to invent your experience or results, and to mark what only you can know as <code>[YOUR …]</code>.</p><p>Parts that want a text file get a draft to download, finish and upload yourself.</p><span class="tagline">What you already wrote is left alone</span><div class="inline"></div></article>
+      </div>
+      <div class="stage" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<section id="reads" class="band">
+  <div class="wrap">
+    <div class="reveal">
+      <h2>More than the <em>words.</em></h2>
+      <p class="lead">Real quizzes have plots, code, formulas and recordings. Choose a kind of question to see what is sent and what comes back.</p>
+    </div>
+    <div class="reads reveal">
+      <div class="tabs" role="tablist" aria-label="Kind of question"></div>
+      <div class="read-card" role="tabpanel" id="read-panel" tabindex="0"></div>
+    </div>
+  </div>
+</section>
+
+<section id="careful">
+  <div class="wrap">
+    <div class="reveal">
+      <h2>When it isn’t sure, it <em>leaves it blank.</em></h2>
+      <p class="lead">A confident wrong answer is worse than an empty box. These checks run on every request.</p>
+    </div>
+    <div class="cards">
+      <div class="card wide reveal">
+        <h3>An answer has to belong to this quiz</h3>
+        <p>Each request carries its own ID. A late reply to an older quiz, or to anything else, is ignored.</p>
+        <div class="match" aria-hidden="true"><span class="m ok"><b>This quiz</b><i></i><b>Its answer</b></span><span class="m no"><b>This quiz</b><i></i><b>An older reply</b></span></div>
+      </div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-link"/></svg></span><h3>Nothing goes out half-sent</h3><p>If the site cuts the text short or refuses a picture, the message is not sent and you are told why.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-gap"/></svg></span><h3>Unclear means open</h3><p>Two answers to a one-answer question? It stays open, with a note on what happened.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-swap"/></svg></span><h3>A backup, if you want one</h3><p>Choose a second AI to ask when the first one fails. It is off until you turn it on.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-tab"/></svg></span><h3>Failures stay visible</h3><p>If something goes wrong, the AI tab stays open so you can see what it saw.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="night">
+  <div class="wrap limits">
+    <div class="reveal">
+      <h2>Where it <em>stops.</em></h2>
+      <p class="lead">Handing in work is a statement that it is yours. No setting lets the extension make that statement for you.</p>
+    </div>
+    <div>
+    <p class="never reveal">It will never</p>
+    <ul class="nots">
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Tick the honor pledge</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Press Submit</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Upload a file</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Start a new attempt</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Write over your own text</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Grade a classmate’s work</b></li>
+    </ul>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <div class="reveal">
+      <h2>Between you and <em>the AI you chose.</em></h2>
+      <p class="lead">There is no Study Assistant server and no Study Assistant account.</p>
+    </div>
+    <div class="cards four">
+      <div class="card reveal"><span class="ico"><svg><use href="#i-chat"/></svg></span><h3>What is sent</h3><p>Questions, assignment text, pictures, captions and any notes you add go to the AI site you pick.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-eye"/></svg></span><h3>Where you’ll see it</h3><p>In your own chat history on that site, under that site’s privacy terms.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-lock"/></svg></span><h3>What stays here</h3><p>Your settings, your quiz list and the last assignment instructions stay in your browser.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-key"/></svg></span><h3>What it never asks for</h3><p>Your Coursera password, your AI password or an API key.</p></div>
+    </div>
+    <p class="more reveal"><a href="privacy.html">Read the full privacy page</a></p>
+  </div>
+</section>
+
+<section id="install" class="install">
+  <div class="wrap install-grid">
+    <div class="reveal">
+      <h2>Ready in <em>four steps.</em></h2>
+      <p class="lead">It isn’t in the Chrome Web Store, so you load it from a folder. Chrome shows a developer mode notice. That is expected.</p>
+      <div class="cta">
+        <a class="btn mark" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip"><svg><use href="#i-down"/></svg>Download from GitHub</a>
+        <a class="btn line" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev">View the code</a>
+      </div>
+    </div>
+    <ol class="steps4">
+      <li class="reveal"><b>Unzip the download</b><span>Keep the folder somewhere permanent. Chrome loads the extension from it.</span></li>
+      <li class="reveal"><b>Open the extensions page</b><span>Paste <button type="button" class="copy" data-copy="chrome://extensions"><code>chrome://extensions</code><em>Copy</em></button> into the address bar and turn on Developer mode.</span></li>
+      <li class="reveal"><b>Click Load unpacked</b><span>Choose the folder that contains <code>manifest.json</code>.</span></li>
+      <li class="reveal"><b>Sign in to your AI</b><span>Open ChatGPT, Claude or Gemini once, then reload any Coursera tab that was already open.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="questions">
+  <div class="wrap qa">
+    <h2 class="reveal">Good to <em>know.</em></h2>
+    <div class="faq reveal">
+      <details open><summary>Am I allowed to use this on a graded quiz?</summary><p>That depends on your course, and you should assume the answer is no unless it says otherwise. Coursera warns that submitting work created with AI tools may lead to course failure or account deactivation. The suggestions are best for practice, revision and checking your own reasoning.</p></details>
+      <details><summary>Are the answers right?</summary><p>Not always. They come from ChatGPT, Claude or Gemini, and all three make mistakes. Treat a suggestion as something to argue with.</p></details>
+      <details><summary>Do I need a paid AI plan?</summary><p>The extension doesn’t ask for one. It uses whatever your account offers for new chats, including that account’s limits on messages and files.</p></details>
+      <details><summary>Why does a new tab open?</summary><p>The extension works through the normal website of the AI you chose, where you are already signed in. It opens a fresh tab so your own chats are left alone.</p></details>
+      <details><summary>Will it always work?</summary><p>No promise. It depends on how Coursera and the three AI sites build their pages, so a redesign can break it. Its automated tests run the full steps on stand-in pages, not on the live sites. When something fails, it tells you and fills in nothing for those questions.</p></details>
+      <details><summary>What if a video has no captions?</summary><p>It can’t be sent, so that question gets a warning. Audio without captions, up to 5 MB, can go to Gemini.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="26" height="26">Study Assistant</a>
+    <p>An independent project. Not affiliated with Coursera, OpenAI, Anthropic or Google.</p>
+    <p><a href="privacy.html">Privacy</a><a href="https://github.com/arpitsingh6055/coursera-ai-study-assistant">GitHub</a></p>
+  </div>
+</footer>
+
+<dialog id="zoom" aria-label="Real screen"><form method="dialog"><button class="btn ghost small">Close</button></form><img alt=""><p></p></dialog>
+</body>
+</html>
