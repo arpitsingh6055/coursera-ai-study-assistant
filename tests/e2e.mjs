@@ -60,7 +60,8 @@ const chat = (site, mode, answer) => {
   }[site];
   return `<!doctype html><meta charset=utf-8><title>${site}</title><body style="white-space:pre-wrap"><main id=log></main><form>${m.box}<input type=file accept="image/*" multiple><span id=chips></span><button type=button ${m.send}>send</button></form>
 <script>const mode=${JSON.stringify(mode)},box=document.querySelector('[contenteditable]'),file=document.querySelector('[type=file]');
-const names=[];file.onchange=()=>{if(mode==='noimages')return;for(const f of file.files){names.push(f.name);const i=new Image(20,20);i.src=URL.createObjectURL(f);chips.append(i)}};
+const names=[];file.onchange=()=>{if(mode==='noimages')return;for(const f of file.files){names.push(f.name);const i=new Image(20,20);i.src=URL.createObjectURL(f);chips.append(i)}
+if(mode==='notice'){const d=document.createElement('div');d.setAttribute('role','dialog');d.innerHTML='File added to chat only<button aria-label="Close dialog">x</button>';box.contentEditable='false';d.lastChild.onclick=e=>{e.stopPropagation();d.remove();box.contentEditable='true'};document.body.append(d)}};
 if(mode==='truncate')box.addEventListener('input',()=>{if(box.innerText.length>300)box.innerText=box.innerText.slice(0,300)});
 document.querySelector('button').onclick=()=>{const t=box.innerText;box.innerText='';fetch('/__sent',{method:'POST',body:JSON.stringify({site:${JSON.stringify(site)},text:t,images:names})});
 const add=h=>{const d=document.createElement('div');d.innerHTML=h;log.append(d.firstChild);return log.lastChild};add(${JSON.stringify(m.user)}).textContent=t;
@@ -82,6 +83,7 @@ const SCENARIOS = {
   backup: { choice: { service: 'chatgpt', backup: 'claude' }, sites: { chatgpt: ['truncate', GOOD], claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], status: /All 4 filled in/, notes: /Claude suggests/ },
   queue: { queue: true, choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude', 'claude'], status: /All 4 filled in/ },
   noimages: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['noimages', GOOD] }, picked: START, sentBy: [], status: /images could not be attached/ },
+  notice: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['notice', GOOD] }, picked: ALL, sentBy: ['chatgpt'], prompt: true },
   pictures: { path: 'quiz/x', page: PICTURES, choice: { service: 'claude' }, sites: { claude: ['ok', TWELVE] }, sentBy: ['claude', 'claude'], status: /11 filled in, 1 needs you/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
 };

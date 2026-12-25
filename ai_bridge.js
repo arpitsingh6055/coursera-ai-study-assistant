@@ -769,6 +769,10 @@
 
       if (images.length > 0) {
         await attachImages(images);
+        // ChatGPT may answer an upload with a notice, such as "File added to chat only", which covers the message box.
+        await sleep(800);
+        for (const b of nodes('[role="dialog"] button')) if (/^close( dialog)?$/i.test(b.getAttribute('aria-label') || '')) b.click();
+        await sleep(300);
         await reportProgress('images_attached');
       }
 
