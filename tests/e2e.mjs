@@ -51,14 +51,17 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rec
 const INSTRUCTIONS = `<!doctype html><meta charset=utf-8><body><main><h1>Field report</h1><p>Visit a shop and describe how it greets people. Your report needs an INTRODUCTION OF 100 WORDS and must name the shop. Graders look for one concrete detail.</p></main>`;
 const PEER = `<!doctype html><meta charset=utf-8><body style="font:16px sans-serif;max-width:720px"><nav><input type=text aria-label="Search"></nav><div>Course menu</div><div data-testid="course-frame-content"><div role=tabpanel hidden>Old tab</div><div role=tabpanel><h1>Field report</h1><p>Use the data file. <a href="/files/visits.csv">visits.csv</a></p>
 <div><h3>Project title</h3><input type=text id=title aria-label="Project Title"></div>
-<div><h3>Describe the shop</h3><div contenteditable=true id=rich style="min-height:40px;border:1px solid"><span data-slate-placeholder="true" contenteditable="false">Enter text here</span></div></div>
+<div><h3>Describe the shop</h3><div contenteditable=true data-slate-editor=true id=rich style="min-height:40px;border:1px solid"><span data-slate-placeholder="true" contenteditable="false">Enter text here</span></div></div>
 <div><h3>What did you learn?</h3><textarea id=own>My own words</textarea></div>
 <div><h3>Upload your notes as a text file</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button><input type=file id=f1 accept=".txt"></div></div>
 <div><h3>Upload the report as PDF</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button></div></div>
 <div><h3>Upload a photo of the shop front</h3><div class="rc-UppyFileUploader"><button type=button>Upload File</button></div></div>
 <div><h3>Share your work</h3><input type=text id=link aria-label="URL"></div>
 <label><input type=checkbox id=honor>I understand the honor code</label><button id=sub>Submit</button></div></div><div id="chat-container"><textarea aria-label="Ask your question here"></textarea></div>
-<script>window.submits=0;window.uploads=0;sub.onclick=()=>window.submits++;f1.onchange=()=>window.uploads++;</script>`;
+<script>window.submits=0;window.uploads=0;sub.onclick=()=>window.submits++;f1.onchange=()=>window.uploads++;
+// Like Coursera's editor: it takes a paste, and breaks the page when its content is changed any other way.
+rich.addEventListener('paste',e=>{e.preventDefault();const t=e.clipboardData.getData('text/plain');setTimeout(()=>{rich.innerHTML='';for(const l of t.split('\\n')){const p=document.createElement('p');p.textContent=l||'\\ufeff';rich.append(p)}},50)});
+rich.addEventListener('input',()=>{document.body.innerHTML='Oops! Something went wrong.'});</script>`;
 const DRAFT = '```json\n' + JSON.stringify({ answers: [{ q: 1, a: ['A warm welcome'] }, { q: 2, a: ['The shop is [YOUR shop name].\nIt greets people at the door.'] }, { q: 3, a: ['Should not be used'] },
   { q: 4, file: { name: '../../notes.exe', content: 'Line one\nLine two' } }, { q: 5, file: { name: 'report.pdf', content: 'Report text' } }, { q: 6, file: null, note: 'Take a photo of the shop front' }] }) + '\n```';
 
@@ -99,7 +102,7 @@ const SCENARIOS = {
   pictures: { path: 'quiz/x', page: PICTURES, choice: { service: 'claude' }, sites: { claude: ['ok', TWELVE] }, sentBy: ['claude', 'claude'], status: /11 filled in, 1 needs you/ },
   audio: { path: 'quiz/x', page: AUDIO, choice: { service: 'gemini' }, sites: { gemini: ['ok', TWO] }, sentBy: ['gemini'], status: /All 2 filled in/ },
   audioclaude: { path: 'quiz/x', page: AUDIO, choice: { service: 'claude' }, sites: { claude: ['ok', TWO] }, sentBy: ['claude'], status: /1 filled in, 1 needs you/, notes: /Gemini can listen/ },
-  graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: {}, sentBy: [], status: /1 of 3 parts done/ },
+  graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 of 3 parts done/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
 };
 
@@ -215,9 +218,11 @@ async function run(name) {
 
     if (s.graded) {
       const at = path => () => evaluate(quiz, `location.pathname===${JSON.stringify(path)}`).catch(() => false);
-      await until(async () => (await at('/learn/demo/peer/abc/report')()) && (await has(quiz, 'form')()), 20000, 'assignment page');
-      await press(quiz, 'form');
-      await until(async () => (await at('/learn/demo/peer/abc/report/submit')()) && (await has(quiz, 'answer')()) && (await has(quiz, 'next')()), 20000, 'submission form');
+      await until(async () => (await at('/learn/demo/peer/abc/report/submit')()) && (await state(quiz, ['done'])()) && (await has(quiz, 'next')()), 45000, 'draft on the submission form');
+      const draft = await evaluate(quiz, `({title:title.value,rich:rich.innerText,own:own.value,honor:honor.checked,submits:window.submits,panel:${inPanel}.querySelector('.panel').innerText})`);
+      check(draft.title === 'A warm welcome' && /greets people at the door/.test(draft.rich) && draft.own === 'My own words', `draft ${JSON.stringify(draft)}`);
+      check(!draft.honor && draft.submits === 0 && /nothing has been submitted/.test(draft.panel), 'the draft was ticked, submitted or not explained');
+      check(/INTRODUCTION OF 100 WORDS/.test(sent[0]?.text), 'the instructions page was not read on the way');
       await shot(quiz, 'submission');
       await press(quiz, 'next');
       await until(state(quiz, ['review']), 20000, 'review page');
