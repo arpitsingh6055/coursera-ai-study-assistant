@@ -65,12 +65,12 @@ async function cancel(taskId) {
   }
 }
 
-async function fetchImage(url) {
+async function fetchFile(url, wanted) {
   const u = new URL(url);
   if (u.protocol !== 'https:' || !IMAGE_HOSTS.test(u.hostname)) return {};
   const res = await fetch(u.href, { credentials: 'omit' });
   const type = res.headers.get('content-type') || '';
-  if (!res.ok || !type.startsWith('image/')) return {};
+  if (!res.ok || !wanted.test(type) || Number(res.headers.get('content-length')) > 20e6) return {};
   const bytes = new Uint8Array(await res.arrayBuffer());
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -83,7 +83,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const work = {
     ASK_AI: () => askAi(message, tab),
     CANCEL_AI: () => cancel(message.taskId),
-    FETCH_IMAGE: () => fetchImage(message.url),
+    FETCH_IMAGE: () => fetchFile(message.url, /^image\//),
+    FETCH_MEDIA: () => fetchFile(message.url, /^(audio\/|text\/(vtt|plain))/),
     BRIDGE_READY: () => claimTask(tab.id),
     BRIDGE_BLOCKED: () => finish(tab.id, { error: message.reason }),
     BRIDGE_RESULT: () => finish(tab.id, message),

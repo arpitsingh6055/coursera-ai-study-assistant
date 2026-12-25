@@ -35,6 +35,10 @@ const ASSIGNMENTS = `<!doctype html><meta charset=utf-8><ul><li><a href="/learn/
 // Ten pictures fit in one message, so twelve need two. All but the first are lazy and far down the page.
 const PICTURES = `<!doctype html><meta charset=utf-8><body><main>${Array.from({ length: 12 }, (_, i) => `<section style="margin-bottom:1500px"><p>Which shape is in picture ${i + 1}?</p><img loading=lazy src="https://d3njjcbhbojbot.cloudfront.net/p${i}.svg">
 ${i === 4 ? '<video width=200 height=100></video>' : ''}<label><input type=radio name=q${i}>square</label><label><input type=radio name=q${i}>circle</label></section>`).join('')}</main>`;
+const AUDIO = `<!doctype html><meta charset=utf-8><body><main><section><p>What does the speaker order?</p><audio controls src="https://d3njjcbhbojbot.cloudfront.net/a.mp3"><track kind=captions srclang=en src="/subs.vtt"></audio><label><input type=radio name=q0>tea</label><label><input type=radio name=q0>coffee</label></section>
+<section><p>Which word do you hear?</p><audio src="https://d3njjcbhbojbot.cloudfront.net/b.mp3"></audio><label><input type=radio name=q1>ship</label><label><input type=radio name=q1>sheep</label></section></main>`;
+const VTT = 'WEBVTT\n\n1\n00:00.000 --> 00:02.000\nI would like\n\n2\n00:02.000 --> 00:04.000\n<v Ann>a cup of tea';
+const TWO = '{"answers":[{"q":1,"a":["A"]},{"q":2,"a":["B"]}]}';
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="40" height="40"/></svg>';
 
 const INSTRUCTIONS = `<!doctype html><meta charset=utf-8><body><main><h1>Field report</h1><p>Visit a shop and describe how it greets people. Your report needs an INTRODUCTION OF 100 WORDS and must name the shop. Graders look for one concrete detail.</p></main>`;
@@ -58,7 +62,7 @@ const chat = (site, mode, answer) => {
     claude: { box: '<div data-testid="chat-input" contenteditable="true"></div>', send: 'aria-label="Send message"', user: '<div data-testid="user-message"></div>', reply: '<div data-testid="assistant-message"><div data-reply-words></div></div>', out: '[data-reply-words]' },
     gemini: { box: '<rich-textarea><div class="ql-editor" role="textbox" contenteditable="true"></div></rich-textarea>', send: 'aria-label="Send message"', user: '<user-query></user-query>', reply: '<model-response><message-content></message-content></model-response>', out: 'message-content' },
   }[site];
-  return `<!doctype html><meta charset=utf-8><title>${site}</title><body style="white-space:pre-wrap"><main id=log></main><form>${m.box}<input type=file accept="image/*" multiple><span id=chips></span><button type=button ${m.send}>send</button></form>
+  return `<!doctype html><meta charset=utf-8><title>${site}</title><body style="white-space:pre-wrap"><main id=log></main><form>${m.box}<input type=file accept="${site === 'gemini' ? '' : 'image/*'}" multiple><span id=chips></span><button type=button ${m.send}>send</button></form>
 <script>const mode=${JSON.stringify(mode)},box=document.querySelector('[contenteditable]'),file=document.querySelector('[type=file]');
 const names=[];file.onchange=()=>{if(mode==='noimages')return;for(const f of file.files){names.push(f.name);const i=new Image(20,20);i.src=URL.createObjectURL(f);chips.append(i)}
 if(mode==='notice'){const d=document.createElement('div');d.setAttribute('role','dialog');d.innerHTML='File added to chat only<button aria-label="Close dialog">x</button>';box.contentEditable='false';d.lastChild.onclick=e=>{e.stopPropagation();d.remove();box.contentEditable='true'};document.body.append(d)}};
@@ -85,6 +89,8 @@ const SCENARIOS = {
   noimages: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['noimages', GOOD] }, picked: START, sentBy: [], status: /images could not be attached/ },
   notice: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['notice', GOOD] }, picked: ALL, sentBy: ['chatgpt'], prompt: true },
   pictures: { path: 'quiz/x', page: PICTURES, choice: { service: 'claude' }, sites: { claude: ['ok', TWELVE] }, sentBy: ['claude', 'claude'], status: /11 filled in, 1 needs you/ },
+  audio: { path: 'quiz/x', page: AUDIO, choice: { service: 'gemini' }, sites: { gemini: ['ok', TWO] }, sentBy: ['gemini'], status: /All 2 filled in/ },
+  audioclaude: { path: 'quiz/x', page: AUDIO, choice: { service: 'claude' }, sites: { claude: ['ok', TWO] }, sentBy: ['claude'], status: /1 filled in, 1 needs you/, notes: /Gemini can listen/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
 };
 
@@ -127,7 +133,8 @@ async function run(name) {
       let body = '', code = 200, type = 'text/html; charset=utf-8';
       if (u.pathname === '/__sent') sent.push(JSON.parse(p.request.postData));
       else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? ASSIGNMENTS : u.pathname.endsWith('/instructions') ? INSTRUCTIONS : s.page || QUIZ;
-      else if (u.hostname.endsWith('.cloudfront.net')) { body = SVG; type = 'image/svg+xml'; }
+      else if (u.hostname.endsWith('.cloudfront.net')) { body = u.pathname.endsWith('.mp3') ? 'ID3 stand-in' : SVG; type = u.pathname.endsWith('.mp3') ? 'audio/mpeg' : 'image/svg+xml'; }
+      else if (u.pathname === '/subs.vtt') { body = VTT; type = 'text/vtt'; }
       else if (site && p.resourceType === 'Document') body = chat(site, ...(s.sites[site] || ['ok', GOOD]));
       else code = 404;
       await cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: code, responseHeaders: [{ name: 'content-type', value: type }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, sessionId).catch(() => 0);
@@ -212,10 +219,16 @@ async function run(name) {
     const notes = await evaluate(quiz, `[...document.querySelectorAll('.csa-note')].map(n=>n.innerText).join('\\n---\\n')`);
     if (s.notes) check(s.notes.test(notes), 'unexpected notes');
     const page = await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:${!s.page}?{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value}:undefined,honor:!!document.getElementById('honor')?.checked,submits:window.submits||0}})()`);
+    if (name.startsWith('audio')) {
+      const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
+      check(p.includes('what is said: I would like a cup of tea]'), 'captions are missing');
+      check(sent[0]?.images.join() === (name === 'audio' ? 'Q2-audio1.mp3' : ''), `files ${sent[0]?.images}`);
+      check(p.includes(name === 'audio' ? '[audio: attached file Q2-audio1.mp3]' : '[audio that could not be sent]'), 'recording is not described');
+    }
     if (name === 'pictures') {
       check(sent.map(x => x.images.length).join() === '10,2', `pictures per message ${sent.map(x => x.images.length)}`);
       check(/^Q11 /m.test(sent[1]?.text) && !/^Q10 /m.test(sent[1]?.text), 'second message has the wrong questions');
-      check(/\[video, not sent\]/.test(sent[0]?.text) && /video, could not be sent/.test(notes), 'the video was not flagged');
+      check(/\[video that could not be sent\]/.test(sent[0]?.text) && /audio or video, could not be sent/.test(notes), 'the video was not flagged');
     }
     if (name === 'assignment') {
       const a = await evaluate(quiz, `({title:title.value,rich:rich.innerText,own:own.value,link:link.value,uploads:window.uploads,files:f1.files.length,buttons:[...document.querySelectorAll('.csa-note button')].map(b=>b.textContent)})`);
