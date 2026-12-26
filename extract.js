@@ -24,10 +24,13 @@
 
   /** Monaco draws its lines out of order and places them with `top`. */
   function editorText(el) {
-    return [...el.querySelectorAll('.view-line')]
-      .sort((a, b) => (parseFloat(a.style.top) || 0) - (parseFloat(b.style.top) || 0))
-      .map(l => l.textContent.replace(/\u00a0/g, ' '))
-      .join('\n');
+    if (el.querySelector('.view-line')) {
+      return [...el.querySelectorAll('.view-line')]
+        .sort((a, b) => (parseFloat(a.style.top) || 0) - (parseFloat(b.style.top) || 0))
+        .map(l => l.textContent.replace(/\u00a0/g, ' '))
+        .join('\n');
+    }
+    return (el.querySelector('.cm-content, .CodeMirror-code')?.innerText || el.innerText || '').replace(/\u00a0/g, ' ');
   }
 
   /** Reads a node in order. Pictures become [image N] and are added to `images`. */
@@ -49,7 +52,10 @@
         out += /(^|\s)$/.test(out) ? flat.replace(/^ /, '') : flat;
         return;
       }
-      if (node.nodeType !== Node.ELEMENT_NODE || exclude(node)) return;
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const excluded = exclude(node);
+      if (typeof excluded === 'string') { out += `${/(^|\s)$/.test(out) ? '' : ' '}${excluded} `; return; }
+      if (excluded) return;
       const tex = texOf(node);
       if (tex !== null) { out += `$${tex.trim()}$`; return; }
       if (node.matches(SKIP) && !(node.matches('button') && node.querySelector('img'))) return; // Coursera wraps zoomable pictures in a button
@@ -114,12 +120,16 @@
   // ─── Finding questions ─────────────────────────────────────────────────────
   // Coursera's class names change often, so an answer field is found by what it is, and its question is the largest
   // part of the page that holds this field and no other.
-  const IGNORE = 'nav, header, footer, aside, #chat-container, [data-testid="HonorCodeAgreement"], [role="search"], [role="banner"], [role="navigation"], [data-cqs]';
+  const IGNORE = 'nav, header, footer, aside, #chat-container, [data-testid="HonorCodeAgreement"], [data-testid="peer-comments-section"], [data-testid="acknowledgment-checkpoint"], .rename-box, [role="search"], [role="banner"], [role="navigation"], [data-cqs]';
   const UPLOAD = '.rc-UppyFileUploader, input[type="file"]';
   const TEXT = 'textarea, input[type="text"], input[type="number"], input[type="url"], input:not([type]), [contenteditable="true"], [contenteditable=""]';
+  const SELECT = '.rc-FillableBlank [role="button"][aria-haspopup="listbox"], .cds-select-field-root [role="button"][aria-haspopup="listbox"], select';
   const EDITOR = '.monaco-editor, [class*="CodeMirror"]';
-  // Course pages have no <main>. An assignment shows its instructions and its form as tabs inside the course frame.
+  // Course pages have no <main>. An assignment shows its instructions and its form as tabs inside the course frame,
+  // while timed/graded quizzes may open inside a fullscreen modal dialog.
   const main = () =>
+    [...document.querySelectorAll('.cds-FullscreenDialog-dialog, [role="dialog"]:not(#chat-container):not([class*="bai-"])')]
+      .find(d => d.getClientRects().length && d.querySelector('[data-testid^="part-Submission_"], input, textarea, .monaco-editor')) ||
     [...document.querySelectorAll('[data-testid="course-frame-content"] [role="tabpanel"]')].find(p => p.getClientRects().length && p.innerText.trim()) ||
     document.querySelector('[data-testid="course-frame-content"], main, [role="main"], #main') || document.body;
   const shown = el => el.getClientRects().length > 0;
@@ -139,9 +149,17 @@
     }
     // A single box to tick is a pledge or a setting, not a question.
     for (const inputs of groups.values()) if (inputs.length > 1) fields.push({ type: inputs[0].type, els: inputs });
-    for (const el of all(EDITOR)) if (shown(el) && !el.closest('label') && !el.parentElement.closest(EDITOR)) fields.push({ type: 'code', els: [el] });
+    for (const el of all(EDITOR)) {
+      const ro = el.getAttribute('aria-readonly') === 'true' || !!el.querySelector('textarea[readonly], [aria-readonly="true"]') || !!el.closest('[aria-readonly="true"]');
+      if (shown(el) && !ro && !el.matches('.rename-box') && !el.closest('label') && !el.parentElement.closest(EDITOR)) fields.push({ type: 'code', els: [el] });
+    }
+    for (const el of all(SELECT)) {
+      if (!shown(el) || el.closest(EDITOR) || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+      fields.push({ type: 'select', els: [el] });
+    }
     for (const el of all(TEXT)) {
       if (!shown(el) || el.closest(EDITOR) || el.disabled || el.readOnly || el.parentElement.closest('[contenteditable="true"]')) continue;
+      if (el.getAttribute('aria-hidden') === 'true' || el.closest('.cds-select-field-root') || el.closest('.rc-FillableBlank')?.querySelector('[role="button"][aria-haspopup="listbox"], select')) continue;
       if (el.closest(UPLOAD) || /search/i.test(describe(el))) continue;
       const link = el.type === 'url' || /\b(url|link)\b/i.test(describe(el));
       fields.push({ type: link ? 'link' : 'text', els: [el] });
@@ -165,10 +183,12 @@
     const parts = [...document.querySelectorAll('[data-testid^="part-Submission_"]')];
     const outer = parts.filter(p => !parts.some(o => o !== p && o.contains(p)));
     if (outer.length) {
-      return outer.map(block => {
+      return outer.flatMap(block => {
         const fields = fieldsIn(block);
-        const field = fields.find(f => f.type === 'radio' || f.type === 'checkbox') || fields[0];
-        return field ? { block, ...field } : { block, type: 'other', els: [] };
+        const choice = fields.find(f => f.type === 'radio' || f.type === 'checkbox');
+        if (choice) return [{ block, ...choice }];
+        if (fields.length > 1) return fields.map(f => ({ block, ...f }));
+        return [fields[0] ? { block, ...fields[0] } : { block, type: 'other', els: [] }];
       });
     }
     const root = main();
@@ -199,21 +219,35 @@
     const images = [];
     const choice = type === 'radio' || type === 'checkbox';
     const labels = choice ? els.map(labelOf) : [];
-    const isAnswerPart = el => labels.includes(el) || (!choice && els.includes(el));
+    const targetWrap = type === 'select' && els[0] ? (els[0].closest('.rc-FillableBlank') || els[0].closest('.cds-select-field-root') || els[0]) : null;
+    const isSelectBlank = el => el.matches?.('.rc-FillableBlank, .cds-select-field-root, select') && (el.tagName === 'SELECT' || !!el.querySelector('[role="button"][aria-haspopup="listbox"], select'));
+    const isAnswerPart = el => labels.includes(el) || (targetWrap && el === targetWrap ? '[____]' : (!choice && isSelectBlank(el) ? '[blank]' : !choice && els.includes(el)));
 
     const above = contextAbove(block, blocks).map(el => read(el, images)).filter(Boolean);
     const prompt =
       block.querySelector('[data-testid="legend"]') ||
       block.querySelector('[data-testid="question-prompt"], [data-testid="prompt"], [id^="prompt-"] [data-testid="cml-viewer"]') ||
       block;
-    const text = tidyQuestion(read(prompt, images, isAnswerPart)) || (els[0] ? describe(els[0]) : '');
+    const starter = type === 'code' && els[0] ? editorText(els[0]).trim() : '';
+    const promptText = tidyQuestion(read(prompt, images, isAnswerPart)) || (els[0] ? describe(els[0]) : '');
+    const text = starter && !promptText.includes(starter) ? `${promptText}\nStarter code:\n${starter}`.trim() : promptText;
     // Every choice keeps its place, readable or not, so a letter always means the same input.
-    const options = choice ? els.map((input, i) => ({
+    let options = choice ? els.map((input, i) => ({
       letter: String.fromCharCode(65 + i),
       input,
       text: read(labels[i], images, el => el !== labels[i] && labels.includes(el)) || '[empty option]',
     })) : [];
+    if (type === 'select' && els[0]?.tagName === 'SELECT') {
+      const opts = [...els[0].options].filter(o => !o.disabled && !(o.value === '' && /^\s*(select|choose)\b/i.test(o.textContent)));
+      options = opts.map((o, i) => ({
+        letter: String.fromCharCode(65 + i),
+        input: o,
+        value: o.value,
+        text: o.textContent.replace(/\s+/g, ' ').trim() || '[empty option]',
+      }));
+    }
     const q = { block, type, els, text: [...above, text].filter(Boolean).join('\n'), options, images, media: images.media || [], unseen: images.unseen || 0 };
+    if (starter) q.starter = starter;
     if (type === 'file') q.file = fileRule(els[0], q.text);
     return q;
   }
@@ -399,13 +433,23 @@
       return item?.file?.content.trim() ? { file: { name: fileName(item.file.name, q.file.make), content: item.file.content } } : { error: nothing };
     }
     if (!item?.a.length) return { error: nothing };
-    if (q.type === 'text' || q.type === 'code') return { text: item.a.join('\n').trim() };
+    if (q.type === 'text') return { text: item.a.join('\n').trim() };
+    if (q.type === 'code') {
+      const raw = item.a.join('\n').trim();
+      const fenced = raw.match(/^```[a-zA-Z0-9_-]*\r?\n([\s\S]*?)\r?\n?```$/);
+      return { text: (fenced ? fenced[1] : raw).trim() };
+    }
     const letters = [...new Set(item.a.map(a => a.trim().toUpperCase().replace(/[.)]$/, '')))];
-    const picked = letters.map(l => q.options.find(o => o.letter === l));
-    if (!picked.length || picked.includes(undefined)) return { error: 'The AI’s answer did not match any option' };
-    if (q.type === 'radio' && picked.length !== 1) return { error: 'The AI chose several options, but only one is allowed' };
+    let picked = letters.map(l => q.options.find(o => o.letter === l));
+    if (q.type === 'select' && picked.includes(undefined) && item.a.length === 1) {
+      const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+      const byText = q.options.find(o => norm(o.text) === norm(item.a[0]));
+      if (byText) picked = [byText];
+    }
+    if (!picked.length || picked.includes(undefined)) return { error: q.type === 'select' && !q.options.length ? 'This dropdown had no choices to pick from' : 'The AI’s answer did not match any option' };
+    if ((q.type === 'radio' || q.type === 'select') && picked.length !== 1) return { error: 'The AI chose several options, but only one is allowed' };
     return { picked };
   }
 
-  globalThis.QuizExtract = { findQuestions, question, assignment, areaOf, main, read, imageData, captions, audioData, parseAnswers, checkAnswer, fileRule };
+  globalThis.QuizExtract = { findQuestions, question, assignment, areaOf, main, read, editorText, imageData, captions, audioData, parseAnswers, checkAnswer, fileRule };
 })();

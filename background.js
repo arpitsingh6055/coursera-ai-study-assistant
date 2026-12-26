@@ -16,10 +16,22 @@ const dropTask = tabId => chrome.storage.session.remove(key(tabId));
 const tell = (task, message) =>
   chrome.tabs.sendMessage(task.quizTabId, { ...message, taskId: task.taskId }).catch(() => undefined);
 
+async function openBeside(tab, url, active) {
+  const base = { url, active };
+  if (tab?.windowId !== undefined) base.windowId = tab.windowId;
+  if (tab?.index !== undefined) base.index = tab.index + 1;
+  try {
+    return await chrome.tabs.create({ ...base, openerTabId: tab.id });
+  } catch {
+    return chrome.tabs.create({ url, active, ...(tab?.windowId !== undefined ? { windowId: tab.windowId } : {}) })
+      .catch(() => chrome.tabs.create({ url, active }));
+  }
+}
+
 async function askAi(message, quizTab) {
   const url = NEW_CHAT[message.service];
   if (!url) throw new Error('Unknown AI service.');
-  const tab = await chrome.tabs.create({ url, active: false, openerTabId: quizTab.id, index: quizTab.index + 1 });
+  const tab = await openBeside(quizTab, url, false);
   try {
     await putTask(tab.id, {
       taskId: message.taskId,
@@ -58,10 +70,16 @@ async function finish(tabId, message) {
   if (!message.error) await chrome.tabs.remove(tabId).catch(() => undefined);
 }
 
-async function cancel(taskId) {
+async function cancel(taskId, close = false) {
   const all = await chrome.storage.session.get(null);
   for (const [k, task] of Object.entries(all)) {
-    if (k.startsWith('task:') && task.taskId === taskId) await chrome.storage.session.remove(k);
+    if (k.startsWith('task:') && task.taskId === taskId) {
+      await chrome.storage.session.remove(k);
+      if (close) {
+        const tabId = Number(k.slice(5));
+        if (Number.isFinite(tabId)) await chrome.tabs.remove(tabId).catch(() => undefined);
+      }
+    }
   }
 }
 
@@ -95,7 +113,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const work = {
     ASK_AI: () => askAi(message, tab),
     CHECK_VERSION: checkVersion,
-    CANCEL_AI: () => cancel(message.taskId),
+    CANCEL_AI: () => cancel(message.taskId, message.close),
+    OPEN_NEXT_TAB: async () => {
+      const u = new URL(message.url);
+      if (u.protocol !== 'https:' || !/(^|\.)coursera\.org$/.test(u.hostname)) throw new Error('Invalid tab URL.');
+      await openBeside(tab, u.href, message.active === true);
+      return { ok: true };
+    },
     FETCH_IMAGE: () => fetchFile(message.url, /^image\//),
     FETCH_MEDIA: () => fetchFile(message.url, /^(audio\/|text\/(vtt|plain))/),
     BRIDGE_READY: () => claimTask(tab.id),

@@ -38,6 +38,105 @@ const GRADED = `<!doctype html><meta charset=utf-8><div><div><a href="/learn/dem
 const REVIEW = `<!doctype html><meta charset=utf-8><body><div data-testid="course-frame-content"><section><h3>Is the shop named?</h3><p>Classmate: It is called Bell and Co.</p><label><input type=radio name=r1>0 points</label><label><input type=radio name=r1 id=yes>1 point</label></section>
 <section><h3>Is there a concrete detail?</h3><p>Classmate: The door has a bell.</p><label><input type=radio name=r2>0 points</label><label><input type=radio name=r2>1 point</label></section>
 <section><h3>What could be better?</h3><textarea id=comment></textarea></section><button id=sub>Submit review</button></div><script>window.submits=0;sub.onclick=()=>window.submits++</script>`;
+const REVIEW_NEXT_HTML = `<p id=left>3 left to complete</p><div class=rc-SubmittedSubmissionView>
+<div class=rc-PeerSubmissionHeader><h2 id=ptitle>COORDINATION</h2><p>by Anonymous Learner</p></div>
+<div class=rc-SubmissionBody>
+<div class=rc-SubmissionViewTable><div class=rc-SubmissionViewCell><div class=rc-SubmissionPartView><h3>PROMPT 1</h3><div class=prompt>Name the unit and scope.</div><div class="body-1-text scrollable">Bell and Co. with 10 full-time staff.</div></div></div><div class=rc-SubmissionViewCell><h3>RUBRIC</h3><p>Is the scope complete?</p><label><input type=radio name=r1>0 points</label><label><input type=radio name=r1 id=r1b>3 points</label></div></div>
+<div class=rc-SubmissionViewTable><div class=rc-SubmissionViewCell><div class=rc-SubmissionPartView><h3>PROMPT 2</h3><div class=prompt>Describe key priorities.</div><div class="body-1-text scrollable">Retention and onboarding.</div></div></div><div class=rc-SubmissionViewCell><h3>RUBRIC</h3><p>Are priorities clear?</p><label><input type=radio name=r2>0 points</label><label><input type=radio name=r2 id=r2b>3 points</label></div></div>
+<div class=rc-SubmissionViewTable><div class=rc-SubmissionViewCell><h3>OVERALL ASSIGNMENT RUBRIC</h3><p>Please provide additional feedback.</p><div data-testid="peer-review-multi-line-input-field"><textarea id=overall></textarea><textarea aria-hidden=true readonly>x</textarea></div></div></div>
+</div><div class=rc-FormSubmit><button id=sub>Submit Review</button></div>
+<div data-testid="peer-comments-section"><textarea id="extra-comment" placeholder="Share your thoughts..."></textarea></div></div>`;
+const REVIEW_NEXT_SCRIPT = `<script>window.submits=0;let n=3;sub.onclick=()=>{window.submits++;fetch('/__done',{method:'POST',body:JSON.stringify({kind:'review',peer:4-n,r1:r1b.checked,r2:r2b.checked,overall:overall.value})});n--;left.textContent=n+' left to complete';if(n<=0){document.querySelector('.rc-SubmittedSubmissionView').innerHTML='<p>All reviews complete</p>';return}ptitle.textContent='PEER_'+n;document.querySelectorAll('.scrollable')[0].textContent='Next learner response '+n;document.querySelectorAll('input[type=radio]').forEach(r=>r.checked=false);overall.value=''}</script>`;
+const REVIEW_START = `<!doctype html><meta charset=utf-8><body><div data-testid="course-frame-content"><h1>Graded Assignment</h1><p>Reviews</p><p id=left>3 left to complete</p><button id=go>Start Reviewing</button></div>
+<script>go.onclick=()=>{history.pushState({},'',location.pathname.replace('/give-feedback','/review-next'));const cf=document.querySelector('[data-testid="course-frame-content"]');cf.innerHTML=${JSON.stringify(REVIEW_NEXT_HTML)};let n=3;window.submits=0;sub.onclick=()=>{window.submits++;fetch('/__done',{method:'POST',body:JSON.stringify({kind:'review',peer:4-n,r1:r1b.checked,r2:r2b.checked,overall:overall.value})});n--;left.textContent=n+' left to complete';if(n<=0){document.querySelector('.rc-SubmittedSubmissionView').innerHTML='<p>All reviews complete</p>';return}ptitle.textContent='PEER_'+n;document.querySelectorAll('.scrollable')[0].textContent='Next learner response '+n;document.querySelectorAll('input[type=radio]').forEach(r=>r.checked=false);overall.value=''}}</script>`;
+const REVIEW_NEXT = `<!doctype html><meta charset=utf-8><body><div data-testid="course-frame-content">${REVIEW_NEXT_HTML}</div>${REVIEW_NEXT_SCRIPT}`;
+const REVIEW_REPLY = '```json\n' + JSON.stringify({ answers: [{ q: 1, a: ['B'] }, { q: 2, a: ['B'] }, { q: 3, a: ['Clear scope and specific priorities; adding measurable outcomes would make it even stronger.'] }] }) + '\n```';
+
+// Auto mode stand-in pages: peer review is listed FIRST in DOM, quiz SECOND, assignment THIRD, to test ordering too.
+const AUTO_GRADED = `<!doctype html><meta charset=utf-8><div>
+<div><a href="/learn/demo/peer/auto/work/give-feedback">Review 3 peers' assignments.</a><span>0/3 reviewed</span></div>
+<div><a href="/learn/demo/quiz/autoq">Quiz One</a><span>Incomplete</span></div>
+<div><a href="/learn/demo/peer/auto/work">Submit your assignment</a><span>--</span></div></div>`;
+const AUTO_QUIZ_COVER = `<!doctype html><meta charset=utf-8><body style="font:16px sans-serif"><aside><nav><button>Start</button></nav></aside><main id=cover><h1>Graded Quiz</h1><button id=start>Start assignment</button><button>Help me practice</button></main>
+<script>start.onclick=()=>{const bd=document.createElement('div');bd.style='position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center';const d=document.createElement('div');d.innerHTML='<h2>Start new attempt?</h2><button id=go>Continue</button><button>Cancel</button>';bd.append(d);document.body.append(bd);go.onclick=()=>{location.href='/learn/demo/quiz/autoq/attempt'}}</script>`;
+const AUTO_QUIZ = `<!doctype html><meta charset=utf-8><title>Quiz</title><body><div data-testid="course-frame-content"><button>Resume assignment</button></div>
+<div role="dialog" class="cds-FullscreenDialog-dialog">
+<div data-testid="part-Submission_MultipleChoiceQuestion"><div data-testid="legend"><div class="rc-CML"><p>1. What does this print?</p><div class="monaco-editor"><textarea class="inputarea" readonly></textarea><div class="view-lines"><div class="view-line" style="top:0px">print(12/(1+2)+2**2)</div></div></div></div></div>
+<label><input type=radio name=a>8.0</label><label><input type=radio name=a>6.0</label></div>
+<div data-testid="part-Submission_CodeExpressionQuestion"><div data-testid="legend"><p>2. Fill in the blank to calculate computers per year.</p></div>
+<div data-testid="acknowledgment-checkpoint" aria-hidden="true"><p>Do you understand?.</p><button>I understand</button></div>
+<div class="monaco-editor" id="code1"><textarea class="inputarea"></textarea><div class="view-lines"><div class="view-line" style="top:0px">ans = ___</div></div><div class="monaco-editor rename-box"><input type=text class="rename-input"></div></div></div>
+<input type=checkbox id=agreement-checkbox-base><button data-testid="submit-button" id=sub disabled>Submit</button></div>
+<script>const ta=code1.querySelector('textarea.inputarea');let sel=false;ta.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a')sel=true});
+ta.addEventListener('paste',e=>{e.preventDefault();const t=e.clipboardData.getData('text/plain');const vl=code1.querySelector('.view-lines');if(!sel)vl.textContent+=t;else{vl.innerHTML='';t.split('\\n').forEach((l,i)=>{const d=document.createElement('div');d.className='view-line';d.style.top=(i*18)+'px';d.textContent=l;vl.append(d)})}});
+document.getElementById('agreement-checkbox-base').onchange=e=>{sub.disabled=!e.target.checked};
+sub.onclick=()=>{const bd=document.createElement('div');bd.style='position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center';bd.innerHTML='<div><button id=csub>Submit</button></div>';document.body.append(bd);
+csub.onclick=()=>{window.submits++;bd.remove();fetch('/__done',{method:'POST',body:JSON.stringify({kind:'quiz',honor:document.getElementById('agreement-checkbox-base').checked,a:document.querySelectorAll('input[name=a]')[0].checked,code:code1.querySelector('.view-lines').innerText.trim()})})}}</script>`;
+const AUTO_QUIZ_REPLY = '```json\n' + JSON.stringify({ answers: [{ q: 1, a: ['A'] }, { q: 2, a: ['```python\nans = 120\n```'] }] }) + '\n```';
+const AUTO_PEER = `<!doctype html><meta charset=utf-8><body><div data-testid="course-frame-content"><div role=tabpanel><h1>Field report</h1>
+<div><h3>Project title</h3><input type=text id=title></div><div><h3>Report</h3><textarea id=body></textarea></div>
+<button id=sub>Submit</button></div></div><div><input type=checkbox id=agreement-checkbox-base></div>
+<script>window.submits=0;sub.onclick=()=>{setTimeout(()=>{const bd=document.createElement('div');bd.style='position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center';bd.innerHTML='<div><button id=csub>Submit</button></div>';document.body.append(bd);csub.onclick=()=>{window.submits++;bd.remove();fetch('/__done',{method:'POST',body:JSON.stringify({kind:'assignment',honor:document.getElementById('agreement-checkbox-base').checked,title:title.value,body:body.value})})}},800)}</script>`;
+const AUTO_DONE_GRADES = `<!doctype html><meta charset=utf-8><div>
+<div><a href="/learn/demo/quiz/autoq">Quiz One</a><span>Passed</span></div>
+<div><a href="/learn/demo/peer/auto/work">Submit your assignment</a><span>Submitted</span></div>
+<div><a href="/learn/demo/peer/auto/work/give-feedback">Review 3 peers' assignments.</a><span>3/3 reviewed</span></div></div>`;
+const LOCKED_GRADES = `<!doctype html><meta charset=utf-8><div>
+<div><a href="/learn/demo/assignment-submission/lockq/final">Final</a><span>Locked</span></div></div>`;
+const LOCKED_SIDEBAR = `<aside><div role="region" aria-label="Module 1">
+<a href="/learn/demo/supplement/r1/welcome" aria-label="Reading, Welcome, Not submitted, 5 min">Welcome</a>
+<a href="/learn/demo/lecture/v1/intro" aria-label="Video, Intro, Not submitted, 1 min">Intro</a>
+<a href="/learn/demo/coach/c1/dialogue" aria-label="Dialogue, Talk with Coach, Not submitted, 5 min">Talk with Coach</a>
+<a href="/learn/demo/assignment-submission/p1/practice" aria-label="Practice Assignment, Self check, Not submitted, 5 min">Self check</a>
+<a href="/learn/demo/assignment-submission/lockq/final" aria-label="Graded Assignment, Final, Locked, This item is locked until you complete all prior content in this module., 10 min">Final</a>
+</div></aside>`;
+const LOCKED_PAGE = `<!doctype html><meta charset=utf-8><body>${LOCKED_SIDEBAR}<div data-testid="course-frame-content"><h2>You still have some learning to complete</h2><p>This item is locked until you complete all prior content in this module.</p><button>go back to where you left off</button></div>`;
+const PRIOR_READING = `<!doctype html><meta charset=utf-8><body>${LOCKED_SIDEBAR}<div data-testid="course-frame-content"><h1>Welcome</h1><button data-testid="mark-complete" id=mc>Mark as completed</button></div><script>mc.onclick=()=>{document.querySelector('a[href*="/supplement/r1/"]').setAttribute('aria-label','Reading, Welcome, Completed, 5 min');mc.textContent='Completed';mc.disabled=true;fetch('/__done',{method:'POST',body:JSON.stringify({kind:'reading'})})}</script>`;
+const PRIOR_VIDEO = `<!doctype html><meta charset=utf-8><body>${LOCKED_SIDEBAR}<div data-testid="course-frame-content"><video id=vid></video><span class="video-player-progress-bar" id=vbar style="display:block;width:200px;height:14px"></span></div><script>Object.defineProperty(vid,'duration',{value:120});vbar.onclick=e=>{const r=vbar.getBoundingClientRect();if((e.clientX-r.left)/r.width>0.9){document.querySelector('a[href*="/lecture/v1/"]').setAttribute('aria-label','Video, Intro, Completed, 1 min');fetch('/__done',{method:'POST',body:JSON.stringify({kind:'video',via:'seekbar'})})}}</script>`;
+const PRIOR_COACH = `<!doctype html><meta charset=utf-8><body>${LOCKED_SIDEBAR}<div data-testid="course-frame-content"><h1>Talk with Coach</h1><button id=sd>Start Dialogue</button></div><script>sd.onclick=()=>{sd.remove();const end=document.createElement('button');end.textContent='End Dialogue';document.querySelector('[data-testid="course-frame-content"]').append(end);end.onclick=()=>{const dlg=document.createElement('div');dlg.setAttribute('role','dialog');dlg.innerHTML='<p>End this session?</p><button id=yes>Yes, end the Dialogue</button>';document.body.append(dlg);yes.onclick=()=>{dlg.remove();document.querySelector('a[href*="/coach/c1/"]').setAttribute('aria-label','Dialogue, Talk with Coach, Completed, 5 min');const ta=document.createElement('button');ta.textContent='Try again';document.querySelector('[data-testid="course-frame-content"]').append(ta);fetch('/__done',{method:'POST',body:JSON.stringify({kind:'coach'})})}}}</script>`;
+const PRIOR_PRACTICE = QUIZ.replace('fetch', '') + `<script>sub.onclick=()=>{window.submits++;fetch('/__done',{method:'POST',body:JSON.stringify({kind:'practice',honor:honor.checked})})}</script>`;
+const UNLOCKED_FINAL = QUIZ + `<script>sub.onclick=()=>{window.submits++;fetch('/__done',{method:'POST',body:JSON.stringify({kind:'final',honor:honor.checked})})}</script>`;
+const AUTO_DRAFT = '```json\n' + JSON.stringify({ answers: [{ q: 1, a: ['Bell and Co.'] }, { q: 2, a: ['Bell and Co. greets visitors promptly at the entrance.'] }] }) + '\n```';
+const DROPDOWN_QUIZ = `<!doctype html><meta charset=utf-8><body>
+<div role="presentation"><div aria-hidden="true" style="width:1px;height:1px"></div></div>
+<div data-testid="course-frame-content">
+  <div data-testid="part-Submission_MultipleFillableBlanksQuestion">
+    <div data-testid="legend"><h3>1.</h3><p>Stage 1: <span class="rc-FillableBlank"><div class="cds-select-field-root"><div role="button" aria-haspopup="listbox" aria-expanded="false" id="dd1">Presynaptic neuron</div><input aria-hidden="true" tabindex="-1" value=""><svg data-testid="chevron-down-icon" width="24" height="24"><rect width="24" height="24"/></svg></div></span></p></div>
+  </div>
+  <div data-testid="part-Submission_MultipleFillableBlanksQuestion">
+    <div data-testid="legend"><h3>2.</h3><p>Signal crosses <span class="rc-FillableBlank"><div class="cds-select-field-root"><div role="button" aria-haspopup="listbox" aria-expanded="false" id="dd2">Select answer</div><input aria-hidden="true" tabindex="-1" value=""><svg data-testid="chevron-down-icon" width="24" height="24"><rect width="24" height="24"/></svg></div></span> to <span class="rc-FillableBlank"><div class="cds-select-field-root"><div role="button" aria-haspopup="listbox" aria-expanded="false" id="dd3">Select answer</div><input aria-hidden="true" tabindex="-1" value=""><svg data-testid="chevron-down-icon" width="24" height="24"><rect width="24" height="24"/></svg></div></span>.</p></div>
+  </div>
+</div>
+<script>
+const OPTS = { dd1: ['Chemical message', 'Presynaptic neuron', 'Synaptic cleft'], dd2: ['Synaptic cleft', 'Axon'], dd3: ['Dendrite', 'Soma'] };
+document.querySelectorAll('[aria-haspopup="listbox"]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    btn.setAttribute('aria-expanded', 'true');
+    const pop = document.createElement('div');
+    pop.setAttribute('role', 'presentation');
+    pop.className = 'dd-pop';
+    const bd = document.createElement('div');
+    bd.setAttribute('aria-hidden', 'true');
+    bd.style = 'position:fixed;inset:0';
+    bd.onclick = () => { btn.setAttribute('aria-expanded', 'false'); pop.remove(); };
+    const lb = document.createElement('div');
+    lb.setAttribute('role', 'listbox');
+    OPTS[btn.id].forEach((label, idx) => {
+      const o = document.createElement('div');
+      o.setAttribute('role', 'option');
+      o.setAttribute('data-value', 'v' + idx);
+      const isSel = btn.textContent.trim() === label;
+      o.setAttribute('aria-selected', String(isSel));
+      o.innerHTML = '<div>' + label + '</div>' + (isSel ? '<div class="cds-selectOption-icon"><svg><title>selected</title></svg></div>' : '');
+      o.onclick = () => { btn.textContent = label; btn.setAttribute('aria-expanded', 'false'); pop.remove(); };
+      lb.append(o);
+    });
+    pop.append(bd, lb);
+    document.body.append(pop);
+  });
+});
+</script>`;
+const DROPDOWN_REPLY = '{"answers":[{"q":1,"a":["B"]},{"q":2,"a":["A"]},{"q":3,"a":["A"]}]}';
 
 // The Grades page as Coursera lays it out: rows of cells, and the assignment's two parts under one title.
 const row = (link, name, status, date) => `<div role=row><div role=cell><a href="/learn/demo/${link}">${name}</a></div><div role=cell>${status}</div><div role=cell><p>${date}</p><p>11:59 PM PST</p></div></div>`;
@@ -102,13 +201,19 @@ const SCENARIOS = {
   truncate: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['truncate', GOOD] }, picked: START, sentBy: [], status: /Nothing was filled in.*NOT sent/ },
   backup: { choice: { service: 'chatgpt', backup: 'claude' }, sites: { chatgpt: ['truncate', GOOD], claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude'], status: /All 4 filled in/, notes: /Claude suggests/ },
   queue: { queue: true, choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude', 'claude'], status: /All 4 filled in/ },
+  newtabs: { newtabs: true, choice: { service: 'claude' }, sites: { claude: ['ok', GOOD] }, picked: ALL, sentBy: ['claude', 'claude'], status: /All 4 filled in/ },
   noimages: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['noimages', GOOD] }, picked: START, sentBy: [], status: /images could not be attached/ },
   notice: { choice: { service: 'chatgpt' }, sites: { chatgpt: ['notice', GOOD] }, picked: ALL, sentBy: ['chatgpt'], prompt: true },
   pictures: { path: 'quiz/x', page: PICTURES, choice: { service: 'claude' }, sites: { claude: ['ok', TWELVE] }, sentBy: ['claude', 'claude'], status: /11 filled in, 1 needs you/ },
   audio: { path: 'quiz/x', page: AUDIO, choice: { service: 'gemini' }, sites: { gemini: ['ok', TWO] }, sentBy: ['gemini'], status: /All 2 filled in/ },
   audioclaude: { path: 'quiz/x', page: AUDIO, choice: { service: 'claude' }, sites: { claude: ['ok', TWO] }, sentBy: ['claude'], status: /1 filled in, 1 needs you/, notes: /Gemini can listen/ },
   landing: { landing: true, choice: { service: 'gemini' }, sites: {}, sentBy: [], status: /3 things left/ },
-  graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 of 3 parts done/ },
+  graded: { graded: true, page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', [DRAFT, REVIEW_REPLY]] }, sentBy: ['gemini', 'gemini'], status: /All 3 filled in/ },
+  auto: { auto: true, choice: { service: 'gemini' }, sites: { gemini: ['ok', [AUTO_QUIZ_REPLY, AUTO_DRAFT, REVIEW_REPLY]] }, sentBy: ['gemini', 'gemini', 'gemini', 'gemini', 'gemini'], status: /All graded work is done/ },
+  autostop: { auto: true, autostop: true, choice: { service: 'gemini' }, sites: { gemini: ['busy', GOOD] }, sentBy: ['gemini'], status: /2 questions/ },
+  dropdown: { path: 'quiz/drop', page: DROPDOWN_QUIZ, choice: { service: 'gemini' }, sites: { gemini: ['ok', DROPDOWN_REPLY] }, sentBy: ['gemini'], status: /All 3 filled in/ },
+  locked: { auto: true, locked: true, choice: { service: 'gemini' }, sites: { gemini: ['ok', GOOD] }, sentBy: ['gemini', 'gemini'], status: /All graded work is done/ },
+  review: { review: true, path: 'peer/abc/report/give-feedback', page: REVIEW_START, choice: { service: 'gemini' }, sites: { gemini: ['ok', REVIEW_REPLY] }, sentBy: ['gemini'], status: /Peer review \(2 left to complete\)/ },
   stale: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: {}, sentBy: [], status: /Draft this assignment/ },
   update: { choice: { service: 'gemini' }, sites: {}, picked: START, sentBy: [], status: /4 questions/ },
   assignment: { path: 'peer/abc/report/submit', page: PEER, choice: { service: 'gemini' }, sites: { gemini: ['ok', DRAFT] }, sentBy: ['gemini'], status: /1 filled in, 5 need you/ },
@@ -116,7 +221,7 @@ const SCENARIOS = {
 
 async function run(name) {
   const s = SCENARIOS[name];
-  const sent = [], errors = [], sessions = new Map();
+  const sent = [], done = [], errors = [], sessions = new Map();
   const dir = mkdtempSync(join(tmpdir(), 'quiz-ai-e2e-'));
   const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--no-first-run',
     '--host-resolver-rules=MAP * ~NOTFOUND', // even a request the test missed cannot reach a real site
@@ -152,10 +257,14 @@ async function run(name) {
       const site = { 'chatgpt.com': 'chatgpt', 'claude.ai': 'claude', 'gemini.google.com': 'gemini' }[u.hostname];
       let body = '', code = 200, type = 'text/html; charset=utf-8';
       if (u.pathname === '/__sent') sent.push(JSON.parse(p.request.postData));
-      else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? (s.landing ? LANDING : s.graded ? GRADED : ASSIGNMENTS) : u.pathname.endsWith('/give-feedback') ? REVIEW : /\/(instructions|abc\/report)$/.test(u.pathname) ? INSTRUCTIONS : s.page || QUIZ;
+      else if (u.pathname === '/__done') done.push(JSON.parse(p.request.postData));
+      else if (u.hostname === 'www.coursera.org' && p.resourceType === 'Document') body = u.pathname.endsWith('/assignments') ? (done.length >= 5 && s.auto ? AUTO_DONE_GRADES : s.locked ? LOCKED_GRADES : s.auto ? AUTO_GRADED : s.landing ? LANDING : s.graded ? GRADED : ASSIGNMENTS) : u.pathname.endsWith('/supplement/r1/welcome') ? PRIOR_READING : u.pathname.endsWith('/lecture/v1/intro') ? PRIOR_VIDEO : u.pathname.endsWith('/coach/c1/dialogue') ? PRIOR_COACH : u.pathname.endsWith('/assignment-submission/p1/practice') ? PRIOR_PRACTICE : u.pathname.endsWith('/assignment-submission/lockq/final') ? (done.length >= 4 ? UNLOCKED_FINAL : LOCKED_PAGE) : u.pathname.endsWith('/quiz/autoq') ? AUTO_QUIZ_COVER : u.pathname.endsWith('/quiz/autoq/attempt') ? AUTO_QUIZ : u.pathname.endsWith('/peer/auto/work/submit') ? AUTO_PEER : u.pathname.endsWith('/review-next') ? REVIEW_NEXT : u.pathname.endsWith('/give-feedback') ? (s.review || s.auto ? REVIEW_START : REVIEW) : /\/(instructions|abc\/report|auto\/work)$/.test(u.pathname) ? INSTRUCTIONS : s.page || QUIZ;
       else if (u.hostname.endsWith('.cloudfront.net')) { body = u.pathname.endsWith('.mp3') ? 'ID3 stand-in' : SVG; type = u.pathname.endsWith('.mp3') ? 'audio/mpeg' : 'image/svg+xml'; }
       else if (u.pathname === '/subs.vtt') { body = VTT; type = 'text/vtt'; }
-      else if (site && p.resourceType === 'Document') body = chat(site, ...(s.sites[site] || ['ok', GOOD]));
+      else if (site && p.resourceType === 'Document') {
+        const [mode, ans] = s.sites[site] || ['ok', GOOD];
+        body = chat(site, mode, Array.isArray(ans) ? ans[Math.min(sent.length, ans.length - 1)] : ans);
+      }
       else code = 404;
       await cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: code, responseHeaders: [{ name: 'content-type', value: type }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, sessionId).catch(() => 0);
     }
@@ -173,7 +282,7 @@ async function run(name) {
 
   const failures = [];
   const check = (ok, what) => { if (!ok) failures.push(what); };
-  let status = '';
+  let status = '', quiz = null;
   try {
     await cdp('Fetch.enable', { patterns: [{ urlPattern: 'http*' }] });
     await cdp('Target.setDiscoverTargets', { discover: true });
@@ -223,9 +332,9 @@ async function run(name) {
       edit('manifest.json', /"version": "[^"]+"/, '"version": "99.0.0"');
       edit('content.js', "label: 'Suggest answers'", "label: 'From the new copy'");
     }
-    const quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.landing || s.queue || s.graded ? 'home/assignments' : s.path || 'quiz/x'}`)).targetId);
-    const button = s.landing || s.queue || s.graded ? 'all' : 'answer'; // s.landing presses nothing, it only looks
-    if (button !== 'all') await until(state(quiz, ['ready']), 15000, 'panel');
+    quiz = await attached((await open(`https://www.coursera.org/learn/demo/${s.path || (s.landing || s.queue || s.graded || s.newtabs || s.auto ? 'home/assignments' : 'quiz/x')}`)).targetId);
+    const button = s.auto ? 'all-auto' : s.newtabs ? 'all-tabs' : s.landing || s.queue || s.graded ? 'all' : 'answer'; // s.landing presses nothing, it only looks
+    if (!['all', 'all-tabs', 'all-auto'].includes(button)) await until(state(quiz, ['ready']), 15000, 'panel');
     await until(has(quiz, button), 15000, 'panel button');
     if (name === 'update') await until(() => evaluate(quiz, `${inPanel}.getElementById('answer').textContent==='From the new copy'`).catch(() => false), 20000, 'the new copy to run');
     if (['good', 'assignment'].includes(name)) await shot(quiz, 'ready');
@@ -261,11 +370,11 @@ async function run(name) {
       check(first.bar === '1 of 4' && first.draft === false, `progress ${first.bar}, drafting open ${first.draft}`);
       await shot(quiz, 'grades');
       const lesson = await attached((await open('https://www.coursera.org/learn/demo/lecture/x/a-lesson')).targetId);
-      await until(() => evaluate(lesson, `${inPanel}.querySelector('.panel.closed')?.innerText.trim()==='3 left. ${due('Jan 8')}'`).catch(() => false), 15000, 'the small panel on a lesson');
-      await shot(lesson, 'lesson-small');
-      await evaluate(lesson, `${inPanel}.querySelector('button').click()`);
-      check((await look(lesson)).items.length === 3, 'the list did not open on a lesson');
+      await until(async () => (await look(lesson).catch(() => ({}))).items?.length === 3, 15000, 'the open panel on a lesson');
       await shot(lesson, 'lesson-open');
+      await evaluate(lesson, `${inPanel}.querySelector('button.icon').click()`);
+      await until(() => evaluate(lesson, `${inPanel}.querySelector('.panel.closed')?.innerText.trim()==='3 left. ${due('Jan 8')}'`).catch(() => false), 5000, 'the minimized panel on a lesson');
+      await shot(lesson, 'lesson-small');
     } else if (s.graded) {
       const at = path => () => evaluate(quiz, `location.pathname===${JSON.stringify(path)}`).catch(() => false);
       await until(async () => (await at('/learn/demo/peer/abc/report/submit')()) && (await state(quiz, ['done'])()) && (await has(quiz, 'next')()), 45000, 'draft on the submission form');
@@ -275,14 +384,45 @@ async function run(name) {
       check(/INTRODUCTION OF 100 WORDS/.test(sent[0]?.text), 'the instructions page was not read on the way');
       await shot(quiz, 'submission');
       await press(quiz, 'next');
-      await until(state(quiz, ['review']), 20000, 'review page');
-      const heading = () => evaluate(quiz, `${inPanel}.getElementById('heading').textContent`);
-      check(await heading() === '0 of 3 parts done', `review starts at ${await heading()}`);
-      const untouched = await evaluate(quiz, `document.querySelectorAll('input:checked').length===0&&comment.value===''`);
-      check(untouched, 'a score or comment was filled in');
-      await evaluate(quiz, `yes.click()`);
-      await until(async () => await heading() === '1 of 3 parts done', 5000, 'review list to update');
+      await until(async () => (await at('/learn/demo/peer/abc/report/give-feedback')()) && (await state(quiz, ['done'])()) && (await evaluate(quiz, `comment.value!==''`).catch(() => false)), 40000, 'drafted peer review');
+      const rev = await evaluate(quiz, `({yes:yes.checked,r2:[...document.querySelectorAll('input[name=r2]')].findIndex(x=>x.checked),comment:comment.value,submits:window.submits,panel:${inPanel}.querySelector('.panel').innerText})`);
+      check(rev.yes && rev.r2 === 1 && /Clear scope/.test(rev.comment) && rev.submits === 0, `peer review ${JSON.stringify(rev)}`);
+      check(/Nothing has been submitted/.test(rev.panel), 'review missing manual submit notice');
       check(!(await has(quiz, 'next')()) && await has(quiz, 'leave')(), 'finished work is still on the list');
+    } else if (s.autostop) {
+      await until(() => sent.length >= 1 && find(t => t.type === 'page' && t.url.startsWith('https://gemini.google.com/')) && has(quiz, 'stop')(), 40000, 'auto mode to reach active quiz');
+      await press(quiz, 'stop');
+      await until(state(quiz, ['ready']), 15000, 'stop to return cleanly to ready');
+      await sleep(1500);
+      check(await state(quiz, ['ready'])(), 'auto mode restarted after Stop');
+      check(!find(t => t.type === 'page' && t.url.startsWith('https://gemini.google.com/')), 'Gemini tab was not closed on Stop');
+      check(done.length === 0, `unexpected submit after Stop: ${JSON.stringify(done)}`);
+    } else if (s.locked) {
+      await until(async () => done.length === 5 && (await evaluate(quiz, `location.pathname==="/learn/demo/home/assignments"`).catch(() => false)) && (await state(quiz, ['course'])()), 120000, 'locked prior work, unlocked final, and redirect to grades');
+      check(done.map(x => x.kind).join() === 'reading,video,coach,practice,final', `locked order ${JSON.stringify(done)}`);
+      check(done[1].via === 'seekbar', `expected seekbar video skip ${JSON.stringify(done[1])}`);
+      check(done[3].honor && done[4].honor, `locked honor ${JSON.stringify(done)}`);
+    } else if (s.auto) {
+      await until(async () => done.length === 5 && (await evaluate(quiz, `location.pathname==="/learn/demo/home/assignments"`).catch(() => false)) && (await state(quiz, ['course'])()), 150000, 'auto mode to finish all 5 submissions and redirect to grades');
+      check(done.map(x => `${x.kind}${x.peer || ''}`).join() === 'quiz,assignment,review1,review2,review3', `auto order ${JSON.stringify(done)}`);
+      check(done[0].honor && done[0].a && done[0].code === 'ans = 120', `auto quiz ${JSON.stringify(done[0])}`);
+      check(sent[0]?.text.includes('print(12/(1+2)+2**2)') && sent[0]?.text.includes('ans = ___') && !sent[0]?.text.includes('Do you understand?.'), `auto quiz prompt ${sent[0]?.text}`);
+      check(done[1].honor && done[1].title === 'Bell and Co.' && /greets visitors/.test(done[1].body), `auto assignment ${JSON.stringify(done[1])}`);
+      check(done.slice(2).every(r => r.r1 && r.r2 && /Clear scope/.test(r.overall)), `auto reviews ${JSON.stringify(done.slice(2))}`);
+    } else if (s.review) {
+      await until(state(quiz, ['done']), 40000, 'first peer review drafted');
+      const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
+      check(p.includes('Submission title: COORDINATION') && p.includes('Bell and Co.') && !p.includes('Share your thoughts'), `review prompt ${p.slice(0, 200)}`);
+      const filled = await evaluate(quiz, `({r1:r1b.checked,r2:r2b.checked,overall:overall.value,extra:document.getElementById('extra-comment').value,submits:window.submits})`);
+      check(filled.r1 && filled.r2 && /Clear scope/.test(filled.overall) && filled.extra === '' && filled.submits === 0, `review filled ${JSON.stringify(filled)}`);
+      await evaluate(quiz, `sub.click();window.submits=0`);
+      await until(async () => (await state(quiz, ['ready'])()) && /2 left to complete/.test(await evaluate(quiz, `${inPanel}.querySelector('[role=status]').innerText`)), 10000, 'next peer to become ready');
+    } else if (s.newtabs) {
+      const tabOne = await until(() => find(t => t.type === 'page' && t.url.includes('/learn/demo/quiz/one')), 20000, 'first quiz tab');
+      const tabTwo = await until(() => find(t => t.type === 'page' && t.url.includes('/learn/demo/quiz/two')), 60000, 'second quiz tab');
+      await until(state(tabOne, ['done']), 20000, 'first tab drafted');
+      await until(state(tabTwo, ['done']), 40000, 'second tab drafted');
+      quiz = tabTwo;
     } else if (s.queue) {
       await until(async () => (await state(quiz, ['done'])()) && (await has(quiz, 'next')()), 40000, 'first quiz');
       await press(quiz, 'next');
@@ -297,7 +437,7 @@ async function run(name) {
     if (name === 'assignment') { await evaluate(quiz, `scrollTo(0,99999)`); await shot(quiz, 'files'); }
     const notes = await evaluate(quiz, `[...document.querySelectorAll('.csa-note')].map(n=>n.innerText).join('\\n---\\n')`);
     if (s.notes) check(s.notes.test(notes), 'unexpected notes');
-    const page = s.landing ? { honor: false, submits: 0 } : await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:${!s.page}?{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value}:undefined,honor:!!document.getElementById('honor')?.checked,submits:window.submits||0}})()`);
+    const page = s.landing || s.auto ? { honor: false, submits: 0 } : await evaluate(quiz, `(()=>{const q=n=>[...document.querySelectorAll('input[name='+n+']')];return {picked:${!s.page}?{a:q('a').findIndex(x=>x.checked),b:q('b').findIndex(x=>x.checked),c:q('c').flatMap((x,i)=>x.checked?[i]:[]),d:q('d')[0].value}:undefined,honor:!!document.getElementById('honor')?.checked,submits:window.submits||0}})()`);
     if (name.startsWith('audio')) {
       const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
       check(p.includes('what is said: I would like a cup of tea]'), 'captions are missing');
@@ -308,6 +448,15 @@ async function run(name) {
       check(sent.map(x => x.images.length).join() === '10,2', `pictures per message ${sent.map(x => x.images.length)}`);
       check(/^Q11 /m.test(sent[1]?.text) && !/^Q10 /m.test(sent[1]?.text), 'second message has the wrong questions');
       check(/\[video that could not be sent\]/.test(sent[0]?.text) && /audio or video, could not be sent/.test(notes), 'the video was not flagged');
+    }
+    if (name === 'dropdown') {
+      const dd = await evaluate(quiz, `({vals:[dd1.textContent.trim(),dd2.textContent.trim(),dd3.textContent.trim()],openPop:document.querySelectorAll('.dd-pop').length})`);
+      check(dd.vals.join() === 'Presynaptic neuron,Synaptic cleft,Dendrite' && dd.openPop === 0, `dropdown state ${JSON.stringify(dd)}`);
+      const p = sent[0]?.text.replace(/\u00a0/g, ' ') || '';
+      const normP = p.replace(/\s+/g, ' ');
+      check(normP.includes('Stage 1: [____]') && normP.includes('Signal crosses [____] to [blank]') && normP.includes('Signal crosses [blank] to [____]'), `dropdown blanks ${p}`);
+      const qBody = p.slice(p.indexOf('Q1 '));
+      check(!qBody.includes('selected') && !/\[image/i.test(qBody) && sent[0]?.images.length === 0, `dropdown prompt leaked icon/selected: ${p}`);
     }
     if (name === 'assignment') {
       const a = await evaluate(quiz, `({title:title.value,rich:rich.innerText,own:own.value,link:link.value,uploads:window.uploads,files:f1.files.length,buttons:[...document.querySelectorAll('.csa-note button')].map(b=>b.textContent)})`);
@@ -320,9 +469,11 @@ async function run(name) {
       check(!/^Q7/m.test(p) && !/Search|Course menu|Ask your question/.test(p), 'prompt has the link, menu, chat or search box');
     }
 
-    if (!s.page && !s.landing) check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);
-    check(page.honor === false, 'honor pledge was ticked');
-    check(page.submits === 0, `submit was clicked ${page.submits} times`);
+    if (!s.page && !s.landing && !s.auto) check(JSON.stringify(page.picked) === JSON.stringify(s.picked), `picked ${JSON.stringify(page.picked)}, expected ${JSON.stringify(s.picked)}`);
+    if (!s.auto) {
+      check(page.honor === false, 'honor pledge was ticked');
+      check(page.submits === 0, `submit was clicked ${page.submits} times`);
+    }
     check(JSON.stringify(sent.map(x => x.site)) === JSON.stringify(s.sentBy), `sent by ${JSON.stringify(sent.map(x => x.site))}`);
     check(!!find(t => t.targetId === own), 'the person’s own chat tab was closed');
     if (s.status) check(s.status.test(status), 'unexpected status');
@@ -335,6 +486,7 @@ async function run(name) {
     }
     check(!errors.length, `page errors: ${errors.join(' / ')}`);
   } catch (e) {
+    if (!status) status = (quiz ? await evaluate(quiz, `document.getElementById('csa-panel')?.shadowRoot?.querySelector('.panel')?.innerText.replace(/\\n+/g,' | ')`).catch(() => '') : '') + ` (sent=${sent.length}, done=${done.map(x => x.kind + (x.peer || '')).join(',')}, errs=${errors.join(';')})`;
     failures.push(e.message);
   } finally {
     await cdp('Browser.close').catch(() => 0);

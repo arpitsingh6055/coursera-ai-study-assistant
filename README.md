@@ -24,9 +24,11 @@ A panel appears on Coursera course pages.
 
 **Quiz:** choose the AI and click **Suggest answers**. Yellow boxes in the panel are filled in, dashed ones need you. Click a number to go to that question. Check everything, then submit the quiz yourself.
 
-**All graded work:** on a course page, open **Draft with AI** in the panel and click **Go through graded work**. It opens each unfinished quiz, assignment and classmate review from your Grades page, one at a time. For an assignment it also writes the draft into the empty boxes. You finish and submit each one yourself.
+**All graded work:** on a course page, open **Draft with AI** in the panel and choose:
+- **Go through graded work** or **Draft all in new tabs** to draft unfinished quizzes, assignments and peer reviews for you to check and submit yourself.
+- **Attempt & submit all automatically** to attempt quizzes first, then peer assignments, and then complete up to 3 peer reviews at the end, ticking honor pledges and submitting each item when all parts are filled (pausing if any upload or missing field needs you). If an item is locked until prior module content is finished, it warns you and offers **Complete prior work** to mark readings complete, run practice quizzes, and play videos at 2x speed before retrying the locked item.
 
-**Classmate reviews:** the panel lists the criteria and comments you still have to fill in and jumps to each one. You read the work, choose the scores and write the comments. Your classmate's work is not sent to an AI.
+**Classmate reviews:** open a peer review (or click **Start & suggest review** on the review start page) and click **Suggest review**. The extension reads the submission, rubrics, and overall feedback box, fills in suggested scores and constructive comments, and stops so you can check everything and click **Submit Review** yourself. After submitting, the next classmate loads automatically so you can repeat for all required peers.
 
 **Assignment:** open the instructions tab first, then the tab where you hand in your work. Add your own notes and click **Write a draft**.
 
