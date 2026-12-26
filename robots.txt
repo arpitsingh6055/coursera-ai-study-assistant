@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://arpitsingh6055.github.io/coursera-ai-study-assistant/sitemap.xml

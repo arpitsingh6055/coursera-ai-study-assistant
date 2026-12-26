@@ -1,23 +1,10 @@
-# Study Assistant website
+# Coursera AI Study Assistant — Website (`main`)
 
-The website for [Coursera AI Study Assistant](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev), a Chrome and Edge extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own tab, and shows suggestions for you to check.
+The website & landing page for [Coursera AI Study Assistant](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev) (**v8.5.10**), a free Chrome and Edge extension that auto-completes Coursera courses — unlocking prerequisites (readings, instant end-of-bar videos with 2x fallback, Coach dialogues, practice quizzes), solving & submitting quizzes and peer assignments, completing 3 classmate peer reviews, and redirecting to Grades via your own ChatGPT, Claude, or Gemini session.
 
-| Branch | What it holds |
+| Branch | Role |
 |---|---|
-| `main` | This website |
-| [`dev`](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev) | The extension, its tests and its guide |
+| `main` | GitHub Pages website (`index.html`, `privacy.html`, `robots.txt`, `sitemap.xml`, `assets/`) |
+| [`dev`](https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev) | Chrome/Edge extension source code & Playwright E2E suite (`v8.5.10`) |
 
-**To install the extension**, [download the `dev` branch](https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip), unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the folder.
-
-Coursera warns that submitting work created with AI tools may result in course failure or account deactivation. Use the suggestions to study and check yourself.
-
-## Work on the site
-
-Plain HTML, CSS and JavaScript, with no build step. Run `python -m http.server` here and open `http://localhost:8000`. Any static host can serve the folder as it is.
-
-| File | Job |
-|---|---|
-| `index.html`, `privacy.html` | The two pages |
-| `assets/site.css`, `assets/site.js` | The look, and the animated demo |
-| `assets/screens/` | Real screens of version 8.1.0 on sample pages |
-| `assets/fonts/` | Inter and Instrument Serif, with their licenses |
+**Install:** [Download `dev` ZIP](https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip), unzip, open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, click **Load unpacked**, and pick the extracted folder.

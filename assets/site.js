@@ -12,44 +12,43 @@
   const head = '<header><img src="assets/icon.png" alt="">Study Assistant</header>';
   const sgm = () => `<div class="sgm">${['ChatGPT', 'Claude', 'Gemini'].map(n => `<span class="${n === ai ? 'sel' : ''}">${n}</span>`).join('')}</div>`;
   const win = (url, body) => `<div class="win"><div class="bar"><i></i><i></i><i></i><span>${url}</span></div>${body}</div>`;
-  const note = (at, text, extra = '') => `<div class="grow" data-at="${at}"><div><div class="note"><small>${ai} suggests${extra}</small>${text}</div></div></div>`;
-  const steps = t => ['Reading the page', 'Handing it to the AI', 'Waiting for the answer', 'Filling in'].map((s, i) => `<div class="stp" data-at="${t + i * 750}" data-done="${t + (i + 1) * 750}">${s}</div>`).join('');
-  const RULE = 'Coursera may fail or close accounts for submitting work made with AI.';
-  const quiz = t => `<div class="page"><h4>Practice quiz: Cells and growth</h4>
+  const note = (at, text, extra = '') => `<div class="grow" data-at="${at}"><div><div class="note"><small>${ai} · Auto Mode${extra}</small>${text}</div></div></div>`;
+  const steps = (t, items) => items.map((s, i) => `<div class="stp" data-at="${t + i * 700}" data-done="${t + (i + 1) * 700}">${s}</div>`).join('');
+  const quiz = t => `<div class="page"><h4>Module 2 Graded Quiz</h4>
     <div class="q"><p>Which gas do plants take in for photosynthesis?</p><div class="o">Oxygen</div><div class="o" data-at="${t}">Carbon dioxide</div>${note(t + 100, '<mark>B. Carbon dioxide</mark>')}</div>
-    <div class="q"><p>Which plot shows exponential growth?</p><div class="plots"><div class="o">${LINE}</div><div class="o" data-at="${t + 500}">${CURVE}</div></div>${note(t + 600, '<mark>B. The curve</mark>', ', sent with 2 pictures')}</div>
-    <div class="q"><p>Which word does the speaker stress?</p><div class="clip"></div>${note(t + 1100, '<b>Needs you:</b> the video could not be sent.')}</div></div>`;
-  const done = () => `<strong>2 filled in, 1 needs you</strong><p>Check each one against what you know. ${RULE}</p><div class="sheet"><span class="y">1</span><span class="y">2</span><span>3</span></div>`;
+    <div class="q"><p>Which plot shows exponential growth?</p><div class="plots"><div class="o">${LINE}</div><div class="o" data-at="${t + 450}">${CURVE}</div></div>${note(t + 550, '<mark>B. The curve</mark>', ' · 2 pictures sent')}</div>
+    <div class="q"><p>Honor pledge &amp; Submit</p><div class="o" data-at="${t + 950}">Agree to honor code &amp; Submit</div>${note(t + 1050, '<b>Submitted automatically</b> — moving to peer review (1/3).')}</div></div>`;
+  const done = () => `<strong>Submitted · Moving to next</strong><p>All 4 quizzes submitted, peer assignment drafted, 3 classmate reviews completed.</p><div class="sheet"><span class="y">Q1</span><span class="y">Q2</span><span class="y">A1</span><span class="y">P3</span></div>`;
 
   const SCENES = {
-    hero: () => win('coursera.org', quiz(4900)) + `<div class="panels">
-      <div class="pan view" data-at="0" data-out="1700">${head}<div><strong>3 questions</strong><p>2 pictures will be sent too.</p></div>${sgm()}<div class="pb dk" data-at="1200">Suggest answers</div></div>
-      <div class="pan view" data-at="1750" data-out="4900">${head}<strong>${ai} is answering</strong>${steps(1800)}<div class="pb">Stop</div></div>
-      <div class="pan view" data-at="4950">${head}${done()}</div></div>`,
-    pick: () => `<div class="big"><div class="pan up" data-at="100">${head}<div><strong>3 questions</strong><p>2 pictures will be sent too.</p></div>${sgm()}<div class="pb dk" data-at="1400">Suggest answers</div></div></div>`,
+    hero: () => win('coursera.org/learn/.../home/assignments', quiz(4600)) + `<div class="panels">
+      <div class="pan view" data-at="0" data-out="1550">${head}<div><strong>6 items remaining</strong><p>Videos, readings &amp; 3 reviews left.</p></div>${sgm()}<div class="pb dk" data-at="1050">Attempt &amp; submit all automatically</div></div>
+      <div class="pan view" data-at="1600" data-out="4600">${head}<strong>Auto Mode (${ai})</strong>${steps(1650, ['Completing prior videos', 'Solving quiz questions', 'Agreeing & submitting', 'Next graded item'])}<div class="pb">Stop</div></div>
+      <div class="pan view" data-at="4650">${head}${done()}</div></div>`,
+    pick: () => `<div class="big"><div class="pan up" data-at="100">${head}<div><strong>See what is left</strong><p>Lists unfinished quizzes, assignments &amp; due dates.</p></div><div class="pb dk" data-at="950">Attempt &amp; submit all automatically</div><div class="pb">Open Grades</div>${sgm()}</div></div>`,
+    prereq: () => `<div class="big"><div class="pan up" data-at="100">${head}<div><strong>Unlocking prior module</strong><p>Completing prerequisites before locked quiz.</p></div>${steps(450, ['Reading marked complete', 'Video bar skipped (2x fallback)', 'Coach dialogue completed', 'Practice quiz finished'])}<div class="pb">Stop</div></div></div>`,
     send: () => win('New tab · ' + ai, `<div class="page full"><div class="chatbox"><div class="files"><div class="file pop" data-at="500">${LINE}Q2-1.png</div><div class="file pop" data-at="800">${CURVE}Q2-2.png</div></div>
-      <pre class="prompt up" data-at="1200">Q1 [SINGLE-CHOICE]
-Which gas do plants take in for photosynthesis?
-A. Oxygen
-B. Carbon dioxide
+      <pre class="prompt up" data-at="1200">Q1 [DROPDOWN-BLANK]
+Select the matching phase: [____]
 
 Q2 [SINGLE-CHOICE]
 Which plot shows exponential growth?
 A. <b>[image Q2-1]</b>
 B. <b>[image Q2-2]</b></pre></div>
-      <div class="checks"><div class="up" data-at="1900">${icon('check')}The full text is in the box</div><div class="up" data-at="2300">${icon('check')}Both pictures are attached</div><div class="up" data-at="2700">${icon('check')}Sent</div></div></div>`),
-    fill: () => win('coursera.org', quiz(700).replace('class="page"', 'class="page full"')),
-    sheet: () => `<div class="big"><div class="pan up" data-at="100">${head}<div><strong>7 filled in, 2 need you</strong><p>Check each one against what you know. ${RULE}</p></div><div class="sheet">${[1, 1, 0, 1, 1, 1, 0, 1, 1].map((y, i) => `<span class="pop ${y ? 'y' : ''}" data-at="${500 + i * 140}">${i + 1}</span>`).join('')}</div><div class="pb">Suggest again</div></div></div>`,
-    draft: () => win('coursera.org', `<div class="page full"><h4>Field report</h4>
-      <div class="lab">Describe the shop</div><div class="field"><span class="up" data-at="600" style="display:block">The shop is <mark>[YOUR shop name]</mark>. It greets people at the door.</span></div>
-      ${note(1000, '1 place marked [YOUR …] for you to complete.')}
-      <div class="lab">What did you learn?</div><div class="field">My own words</div>${note(1500, 'You already wrote something here, so it was left alone.')}
-      <div class="lab">Upload your notes as a text file</div>${note(2000, 'Draft file ready. Check it, finish it, then upload it yourself.<br><b>Download notes.txt</b>')}</div>`),
+      <div class="checks"><div class="up" data-at="1850">${icon('check')}Complete questions &amp; dropdowns attached</div><div class="up" data-at="2250">${icon('check')}Images verified in box</div><div class="up" data-at="2650">${icon('check')}Submitted to ${ai}</div></div></div>`),
+    fill: () => win('coursera.org/learn/.../peer/.../give-feedback', `<div class="page full"><h4>Peer-graded assignment &amp; 3 classmate reviews</h4>
+      <div class="lab">Assignment part 1</div><div class="field"><span class="up" data-at="500" style="display:block">Drafted structured analysis from course prompt and your notes.</span></div>
+      ${note(850, 'All written parts &amp; downloadable text drafts ready.')}
+      <div class="lab">Peer review 1 of 3 · Rubric &amp; comment</div><div class="o" data-at="1300">2 pts — Full criteria met</div>
+      ${note(1650, '<b>Submitted review 1/3</b> — loading next classmate automatically.')}</div>`),
+    done: () => `<div class="big"><div class="pan up" data-at="100">${head}<div><strong>All graded work is done</strong><p>Redirecting back to your course Grades page.</p></div><div class="sheet">${['R', 'V', 'Q1', 'Q2', 'A1', 'P1', 'P2', 'P3'].map((y, i) => `<span class="pop y" data-at="${450 + i * 120}">${y}</span>`).join('')}</div><div class="pb dk">View Grades</div></div></div>`,
   };
   const WALK = [
-    ['pick', 'demo-ready', 'The panel on a sample quiz page.'], ['send', 'demo-busy', 'The panel while it hands the questions over.'],
-    ['fill', 'demo-quiz', 'Suggestions beside each question on a sample page.'], ['sheet', 'demo-quiz', 'Question 3 has a video that could not be sent, so it is left open.'],
-    ['draft', 'assignment-quiz', 'A draft on a sample assignment page, with gaps left for the student.'],
+    ['pick', 'demo-ready', 'The floating Study Assistant panel with Attempt & submit all automatically always visible.'],
+    ['prereq', 'demo-busy', 'Unlocking locked module prerequisites in order before retrying a locked quiz.'],
+    ['send', 'demo-busy', 'Questions, inline dropdowns, and named pictures verified before sending to your AI tab.'],
+    ['fill', 'assignment-quiz', 'Completing written peer assignments and scoring 3 classmate peer reviews automatically.'],
+    ['done', 'demo-quiz', 'Honour-pledge agreement checked, submitted, and redirected to course Grades once complete.'],
   ];
 
   const timers = new WeakMap();
@@ -70,7 +69,7 @@ B. <b>[image Q2-2]</b></pre></div>
   $('#replay').onclick = () => play(hero);
   $$('[data-ai]').forEach(b => b.onclick = () => { ai = b.dataset.ai; $$('[data-ai]').forEach(x => x.setAttribute('aria-pressed', x === b)); play(hero); });
 
-  const real = i => `<button type="button" class="real" data-real="${i}">${icon('eye')}See the real screen</button>`;
+  const real = i => `<button type="button" class="real" data-real="${i}">${icon('eye')}See sample screen</button>`;
   const stage = $('.stage'), ws = $$('.ws');
   stage.removeAttribute('aria-hidden');
   stage.innerHTML = WALK.map(([s], i) => `<figure aria-label="${ws[i].querySelector('h3').textContent}"><div><div class="scn" data-scene="${s}"></div>${real(i)}</div></figure>`).join('');
@@ -87,7 +86,6 @@ B. <b>[image Q2-2]</b></pre></div>
   };
   show(0);
   watch(ws, e => e.isIntersecting && show(+e.target.dataset.i), { rootMargin: '-48% 0px -48% 0px' });
-  // On small screens each scene sits under its step. It is drawn at once, so the page keeps its height, and plays when seen.
   $$('.inline .scn').forEach(s => { s.innerHTML = SCENES[s.dataset.scene](); });
   watch($$('.inline .scn'), (e, io) => { if (e.isIntersecting) { play(e.target); io.unobserve(e.target); } }, { threshold: .3 });
 
@@ -97,19 +95,19 @@ B. <b>[image Q2-2]</b></pre></div>
     if (b) {
       const [, file, text] = WALK[b.dataset.real];
       Object.assign($('img', zoom), { src: `assets/screens/${file}.webp`, alt: text });
-      $('p', zoom).textContent = `${text} Recorded with version 8.1.0 and a stand-in AI answer.`;
+      $('p', zoom).textContent = `${text} Recorded on sample Coursera pages (layout preview from v8.1; Auto Mode features updated in v8.5.10).`;
       zoom.showModal();
     } else if (e.target === zoom) zoom.close();
   });
 
-  // ── What it reads ─────────────────────────────────────────────────────────
+  // ── What it handles ─────────────────────────────────────────────────────────
   const READS = [
-    ['Pictures', `<p>Which plot shows exponential growth?</p><div class="plots">${LINE}${CURVE}</div>`, 'Each picture is attached and named after its question. More than ten are split over several messages.', '<div class="note"><small>Claude suggests, sent with 2 pictures</small><mark>B. The curve</mark></div>', 'If a picture can’t be read, the question gets a warning.'],
-    ['Code', '<p>Write a function that returns the area of a circle.</p><pre>def area(r):\n    # your code here</pre>', 'Line breaks and indentation are kept, because in code they matter.', '<pre>def area(r):\n    return 3.14159 * r ** 2</pre>', 'When the task is to write code, you get it with a Copy button and paste it into the editor yourself.'],
-    ['Formulas', '<p>What is the value at x = 2?</p><pre>x² − 1</pre>', 'Formulas go over in their written form, as <code>$x^2-1$</code>, not as a jumble of symbols.', '<div class="note"><small>ChatGPT suggests</small>3</div>', 'A value when a value is asked for. A sentence or two otherwise.'],
-    ['Audio and video', '<p>What does the speaker order?</p><div class="clip"></div>', 'If there are captions, their words are sent. Audio without captions, up to 5 MB, goes only to Gemini.', '<div class="note"><small>Gemini suggests</small><mark>A. A cup of tea</mark></div>', 'A video without captions can’t be sent, so that question gets a warning.'],
-    ['Written answers', '<p>Describe the shop you visited.</p><div class="field">Your answer</div>', 'The assignment text, the instructions tab if you opened it, and the notes you add.', '<div>The shop is <mark>[YOUR shop name]</mark>. It greets people at the door.</div>', 'A draft with gaps where only you know the answer. Text you already wrote is left alone.'],
-    ['File uploads', '<p>Upload the report as PDF</p><div class="pb" style="width:120px">Upload file</div>', 'What the file should contain and which types are accepted.', '<div class="note"><small>Gemini suggests</small>Draft file ready. Check it, finish it, then upload it yourself.</div>', 'A plain text draft to finish and save as PDF or Word. Photos and recordings are left to you.'],
+    ['Videos & Readings', '<p>Locked Video Lecture (7 min)</p><div class="clip"></div>', 'Clicks near the end of Coursera’s video progress bar first; plays at muted 2x speed only if forward seeking is locked.', '<div class="note"><small>Auto Mode</small><mark>Video Completed</mark> — advancing to next item</div>', 'Readings (including pages with audio narration bars) wait to settle and click Mark as completed automatically.'],
+    ['Pictures & Plots', `<p>Which plot shows exponential growth?</p><div class="plots">${LINE}${CURVE}</div>`, 'Every image is attached and labeled per question; quizzes with over 10 images are batched safely across turns.', '<div class="note"><small>Claude suggests · 2 pictures</small><mark>B. The curve</mark></div>', 'Unreadable images trigger a clear warning and pause Auto Mode rather than guessing blindly.'],
+    ['Dropdowns & Code', '<p>Select the output for <code>x = 3</code></p><pre>def sq(x):\n    return [____]</pre>', 'Reads inline Coursera fill-in-the-blank dropdown options and preserves exact indentation on code blocks.', '<pre>[____] -> 9</pre><div class="note"><small>Auto Mode</small>Dropdown filled accurately</div>', 'LaTeX/math expressions also travel cleanly in canonical text instead of broken glyphs.'],
+    ['Coach & Audio', '<p>Dialogue: Choosing a Prompt Strategy</p><div class="clip"></div>', 'Finds Coursera Coach Start Dialogue, switches to text chat if needed, responds through the scenario, and confirms End Dialogue.', '<div class="note"><small>Gemini · Audio &amp; Coach</small><mark>Completed</mark> — ready for locked quiz</div>', 'Audio questions use captions on any AI, or send audio directly to Gemini (up to 5 MB).'],
+    ['Assignments', '<p>Analyze your organization’s HR landscape</p><div class="field">Your submission</div>', 'Reads the full prompt, linked instructions tab, and your notes. Drafts written parts and creates downloadable text files when needed.', '<div>Structured response ready · <b>download.txt</b> generated</div>', 'Manual Suggest mode marks personal gaps as <code>[YOUR …]</code>; Auto Mode submits once all fields are complete.'],
+    ['3 Peer Reviews', '<p>Evaluate Anonymous Learner · Rubric (0–2 pts)</p><div class="o on">2 points — Thorough explanation</div>', 'Reads the classmate’s submitted work, scores every rubric section objectively, and writes concise constructive feedback.', '<div class="note"><small>Auto Mode · Review 1 of 3</small><mark>Review submitted</mark> — loading next classmate</div>', 'Repeats automatically for all 3 required peer reviews so your final grade unlocks cleanly.'],
   ];
   const tabs = $('.tabs'), card = $('.read-card');
   tabs.innerHTML = READS.map(([n], i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="read-panel">${n}</button>`).join('');
@@ -121,7 +119,7 @@ B. <b>[image Q2-2]</b></pre></div>
     tb.forEach((b, n) => { b.setAttribute('aria-selected', n === i); b.tabIndex = n === i ? 0 : -1; });
     card.setAttribute('aria-labelledby', 'tab-' + i);
     const [, q, sent, a, back] = READS[i];
-    card.innerHTML = `<div><h3>What is sent</h3><div class="sample">${q}</div><p class="say">${sent}</p></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg><div><h3>What comes back</h3><div class="sample back">${a}</div><p class="say">${back}</p></div>`;
+    card.innerHTML = `<div><h3>On Coursera</h3><div class="sample">${q}</div><p class="say">${sent}</p></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg><div><h3>Extension action</h3><div class="sample back">${a}</div><p class="say">${back}</p></div>`;
     thumb();
   };
   tb.forEach((b, i) => { b.onclick = () => pick(i); });

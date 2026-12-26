@@ -3,29 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy: Study Assistant</title>
-  <meta name="description" content="What the Study Assistant extension reads, where it goes and what stays in your browser.">
+  <title>Privacy Policy — Coursera AI Study Assistant</title>
+  <meta name="description" content="What Coursera AI Study Assistant (v8.5.10) reads, what goes to your own ChatGPT, Claude, or Gemini session, and what stays locally in your browser.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://arpitsingh6055.github.io/coursera-ai-study-assistant/privacy.html">
   <link rel="icon" href="assets/icon-48.png">
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<nav class="nav" aria-label="Main"><div class="wrap"><a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Study Assistant</a><div class="links"><a class="btn primary small" href="index.html#install">Get the extension</a></div></div></nav>
+<nav class="nav" aria-label="Main"><div class="wrap"><a class="brand" href="index.html"><img src="assets/icon.png" alt="Coursera AI Study Assistant" width="30" height="30">Study Assistant</a><div class="links"><a class="btn primary small" href="index.html#install">Get the extension</a></div></div></nav>
 <main class="wrap doc">
   <h1>Privacy</h1>
-  <p class="lead">Study Assistant has no server and no accounts. This page describes version 8.1.0 of the extension and this website.</p>
+  <p class="lead">Study Assistant has no server and no accounts. This page describes version 8.5.10 of the extension and this website.</p>
   <h2>What leaves your browser</h2>
-  <p>When you ask for suggestions, the extension sends these to the AI site you chose:</p>
-  <ul><li>The questions, options and assignment text on the page</li><li>Pictures in those questions, and the words of any captions</li><li>Audio files without captions, only when you chose Gemini</li><li>The assignment instructions, if you opened that tab, and any notes you typed</li></ul>
-  <p>They are sent through your own ChatGPT, Claude or Gemini account and appear in your chat history there. That site’s privacy terms apply. If you choose a backup AI and the first one fails, the same content goes to the backup.</p>
-  <h2>What stays in your browser</h2>
-  <ul><li>Which AI you chose, your backup and your thinking setting</li><li>The list of quizzes you are going through</li><li>The instructions of the last assignment you opened</li></ul>
-  <p>Removing the extension removes them.</p>
-  <h2>Permissions</h2>
-  <ul><li><b>Coursera pages:</b> to read questions and show suggestions</li><li><b>ChatGPT, Claude and Gemini pages:</b> to hand over the question and read the reply</li><li><b>cloudfront.net and amazonaws.com:</b> to load the pictures and audio in your course</li><li><b>Storage:</b> to keep the items listed above</li></ul>
+  <p>When you ask for suggestions or run Auto Mode, the extension sends only course material needed to answer the active item directly to the AI website you chose:</p>
+  <ul><li>Quiz questions, dropdown options, code blocks, and peer assignment prompts/rubrics on the active page</li><li>Images attached to questions and lecture captions when available</li><li>Audio files without captions (up to 5 MB), only when you select Gemini</li><li>Assignment instructions you opened and any personal notes you added</li></ul>
+  <p>Everything is sent through your own ChatGPT, Claude, or Gemini account tab and appears in your chat history there under that provider’s privacy terms. If a backup AI is configured and the primary one fails, the same prompt goes to the backup.</p>
+  <h2>What stays locally in your browser</h2>
+  <ul><li>Your primary AI choice, backup AI setting, and thinking toggle</li><li>Per-course Auto Mode queue and prerequisite completion progress (stored per course slug)</li><li>Cached assignment instructions from your opened instructions tab</li></ul>
+  <p>Removing the extension deletes all locally stored state.</p>
+  <h2>Browser permissions</h2>
+  <ul><li><b>Coursera pages:</b> read course outlines, readings, videos, Coach dialogues, quizzes, assignments, and peer reviews, and fill answers in</li><li><b>ChatGPT, Claude, and Gemini pages:</b> submit prompts and read replies back</li><li><b>cloudfront.net and amazonaws.com:</b> fetch Coursera question images and audio for Gemini</li><li><b>Storage:</b> persist your settings and per-course queue locally</li></ul>
   <h2>This website</h2>
-  <p>The site sets no cookies and has no analytics. Its fonts and images are served from the same place as the page. The company hosting it may keep ordinary server logs.</p>
+  <p>This static website sets no cookies and runs no analytics trackers. Fonts and images are self-hosted alongside the page.</p>
   <h2>Questions</h2>
-  <p><a href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/issues">Open an issue on GitHub</a>. Please don’t include course content or personal details, because issues are public.</p>
+  <p><a href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/issues">Open an issue on GitHub</a>. Please avoid posting private course content or personal data in public issues.</p>
 </main>
 </body>
 </html>

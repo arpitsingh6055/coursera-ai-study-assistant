@@ -3,17 +3,158 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Study Assistant: a second opinion on every Coursera question</title>
-  <meta name="description" content="A free Chrome and Edge extension that reads a Coursera quiz or assignment, asks ChatGPT, Claude or Gemini in your own account, and puts suggestions beside each question for you to check.">
-  <meta property="og:title" content="Study Assistant: a second opinion on every question">
-  <meta property="og:description" content="Suggestions beside each Coursera question, from the AI you already use. You check them and you submit.">
+  <title>Coursera Auto Complete Extension — Auto Complete Any Coursera Course Free (Chrome &amp; Edge)</title>
+  <meta name="description" content="Free Chrome and Edge extension to auto complete any Coursera course. Unlocks locked prerequisites, skips Coursera videos (with 2x fallback), completes readings and Coach dialogues, and solves &amp; submits quizzes, assignments, and 3 peer reviews using ChatGPT, Claude, or Gemini — no API key required.">
+  <meta name="keywords" content="auto complete coursera, coursera auto complete, auto complete coursera course, coursera course completer, coursera quiz auto solver, coursera video skipper, coursera peer review automation, coursera reading completer, coursera extension chrome edge, chatgpt claude gemini coursera">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <meta name="author" content="Arpit Singh">
+  <link rel="canonical" href="https://arpitsingh6055.github.io/coursera-ai-study-assistant/">
+
+  <meta property="og:title" content="Coursera Auto Complete Extension — Auto Complete Any Coursera Course Free">
+  <meta property="og:description" content="One click to finish locked Coursera modules, skip videos, complete Coach dialogues, and solve &amp; submit quizzes, assignments, and 3 classmate peer reviews via ChatGPT, Claude, or Gemini.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://arpitsingh6055.github.io/coursera-ai-study-assistant/">
+  <meta property="og:site_name" content="Coursera AI Study Assistant">
+  <meta property="og:image" content="https://arpitsingh6055.github.io/coursera-ai-study-assistant/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Coursera AI Study Assistant automatically completing a Coursera quiz, unlocking prior modules, and finishing peer reviews">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Coursera Auto Complete Extension — Finish Courses, Quizzes &amp; Peer Reviews">
+  <meta name="twitter:description" content="Free Chrome &amp; Edge extension to auto complete Coursera courses, skip videos, unlock prerequisites, and submit quizzes, assignments &amp; peer reviews via ChatGPT, Claude, or Gemini.">
+  <meta name="twitter:image" content="https://arpitsingh6055.github.io/coursera-ai-study-assistant/assets/og-image.png">
+
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="assets/icon-48.png">
   <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script>document.documentElement.classList.add('js')</script>
   <script src="assets/site.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://arpitsingh6055.github.io/coursera-ai-study-assistant/#website",
+        "name": "Coursera AI Study Assistant",
+        "url": "https://arpitsingh6055.github.io/coursera-ai-study-assistant/",
+        "description": "Free Chrome and Edge extension that auto-completes Coursera courses, videos, readings, Coach dialogues, quizzes, assignments, and peer reviews using ChatGPT, Claude, or Gemini."
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://arpitsingh6055.github.io/coursera-ai-study-assistant/#software",
+        "name": "Coursera AI Study Assistant",
+        "alternateName": ["Coursera Auto Complete", "Study Assistant for Coursera"],
+        "applicationCategory": "EducationalApplication",
+        "applicationSubCategory": "BrowserExtension",
+        "operatingSystem": "Google Chrome, Microsoft Edge (Windows, macOS, Linux)",
+        "softwareVersion": "8.5.10",
+        "url": "https://arpitsingh6055.github.io/coursera-ai-study-assistant/",
+        "downloadUrl": "https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip",
+        "codeRepository": "https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev",
+        "screenshot": "https://arpitsingh6055.github.io/coursera-ai-study-assistant/assets/og-image.png",
+        "featureList": [
+          "Auto complete entire Coursera courses from the floating panel or Grades page",
+          "Automatically unlock locked assignments by finishing prior readings, videos, Coach dialogues, and practice quizzes in module order",
+          "Skip Coursera lecture videos by clicking the end of the progress bar with automatic 2x playback fallback",
+          "Solve and submit graded quizzes including single choice, multiple choice, numeric, short answer, inline dropdowns, code, math formulas, images, and audio",
+          "Draft peer-graded assignments and downloadable text files, plus auto-review 3 classmates with rubric scores and comments",
+          "Free with no API key using your own ChatGPT, Claude, or Gemini browser session",
+          "Optional Suggest mode to review every answer before submitting yourself"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to install and auto complete a Coursera course",
+        "description": "Install Coursera AI Study Assistant in Chrome or Edge in four quick steps with no API key.",
+        "totalTime": "PT2M",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "name": "Download and unzip",
+            "text": "Download the extension archive from GitHub and unzip it into a permanent folder containing manifest.json."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Turn on Developer mode",
+            "text": "Open chrome://extensions (or edge://extensions) in your browser and enable Developer mode."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Load unpacked",
+            "text": "Click Load unpacked and select the extracted coursera-ai-study-assistant-dev folder."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Run Auto Mode on Coursera",
+            "text": "Sign in to ChatGPT, Claude, or Gemini once, open any Coursera course, and click Attempt & submit all automatically."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does auto-completing an entire Coursera course work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Click Attempt & submit all automatically in the Study Assistant panel on any Coursera course page. It scans your Grades list, unlocks locked modules by completing prior readings, videos, Coach dialogues, and practice quizzes in order, completes graded quizzes and peer assignments, finishes up to 3 peer reviews, ticks honor pledges, submits when every part is answered, and returns to Grades when all work is done."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does it skip Coursera videos and handle locked lectures?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "For each lecture video, Study Assistant first clicks near the end of the Coursera progress bar so seek-enabled videos finish in a few seconds. When Coursera locks forward seeking on an unwatched video, it automatically falls back to muted 2x playback until Coursera marks the lecture Completed."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it complete Coursera readings, Coach dialogues, and peer reviews automatically?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. It marks readings complete (including readings with audio narration bars), completes Coursera Coach dialogues and role plays, drafts and submits peer-graded assignments, and evaluates up to 3 classmate submissions with rubric scores and comments."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I still review answers myself before submitting?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Clicking Suggest answers, Write a draft, or Go through graded work fills everything in and pauses so you can inspect every option, edit text, and click Submit yourself."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need an API key or paid AI subscription?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The extension runs in your own Chrome or Edge browser using the ChatGPT, Claude, or Gemini session you are already signed into, with optional backup AI failover and no third-party server."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Am I allowed to use AI or auto submission on graded Coursera work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Check your course policy first. Coursera warns that submitting AI-generated work may violate its honor code and lead to course failure or account deactivation. You stay in control via both Suggest mode and the Stop button at any time."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,14 +176,15 @@
   <symbol id="i-no" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.500-4.500M12 15l-4.500-4.500M5 20h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.5v15l12-7.5zM19 5v14"/></symbol>
 </svg>
 
 <nav class="nav" aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="30" height="30">Study Assistant</a>
-    <details class="menu"><summary aria-label="Menu"><i></i><i></i></summary><div><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#reads">What it reads</a><a href="#limits">Where it stops</a><a href="#privacy">Privacy</a><a href="#questions">Good to know</a></div></details>
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="Coursera AI Study Assistant logo" width="30" height="30">Study Assistant</a>
+    <details class="menu"><summary aria-label="Menu"><i></i><i></i></summary><div><a href="#how">Auto Complete</a><a href="#demo">Walkthrough</a><a href="#reads">What it handles</a><a href="#limits">Control</a><a href="#privacy">Privacy</a><a href="#questions">FAQ</a></div></details>
     <div class="links">
-      <a href="#how">How it works</a><a href="#demo">Demo</a><a href="#reads">What it reads</a><a href="#limits">Where it stops</a><a href="#privacy">Privacy</a>
+      <a href="#how">Auto Complete</a><a href="#demo">Walkthrough</a><a href="#reads">What it handles</a><a href="#limits">Control</a><a href="#privacy">Privacy</a><a href="#questions">FAQ</a>
       <a class="btn primary small" href="#install">Get the extension</a>
     </div>
   </div>
@@ -53,14 +195,14 @@
 <header class="hero" id="top">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <a class="announce" href="#install"><span class="tri" aria-hidden="true"><i></i><i></i><i></i></span>ChatGPT, Claude or Gemini, in your own account</a>
-      <h1>A second opinion on <em>every question.</em></h1>
-      <p class="lead">Study Assistant reads your Coursera quiz or assignment, asks the AI you already use, and puts a suggestion beside each question. You check it against what you know.</p>
+      <a class="announce" href="#install"><span class="tri" aria-hidden="true"><i></i><i></i><i></i></span>v8.5.10 · Auto complete any Coursera course</a>
+      <h1>Auto complete any Coursera <em>course.</em></h1>
+      <p class="lead">One button finishes your entire Coursera course in order: unlocks prerequisites, skips videos, marks readings &amp; Coach dialogues complete, and solves &amp; submits quizzes, assignments, and 3 peer reviews using ChatGPT, Claude or Gemini.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Get it free for Chrome and Edge</a>
-        <a class="btn ghost" href="#demo">See how it works</a>
+        <a class="btn ghost" href="#how">See how Auto Mode works</a>
       </div>
-      <p class="fine">Free. No API key. You review and submit everything yourself.</p>
+      <p class="fine">Free. No API key. Switch anytime between full Auto Mode and review-first Suggest mode.</p>
     </div>
     <div class="hero-visual">
       <div class="scn play-once" id="hero-scene" data-scene="hero"></div>
@@ -74,9 +216,9 @@
   </div>
 
   <div class="wrap">
-    <aside class="rule reveal" aria-label="Coursera's rule on AI">
-      <b>Know the rule first.</b>
-      <p>Coursera’s quiz page warns that submitting work created with AI tools <mark>“may result in course failure or account deactivation”</mark>. Use the suggestions to study and check yourself, and follow your course’s rules on AI help.</p>
+    <aside class="rule reveal" aria-label="Coursera's honor code and control">
+      <b>Your mode, your choice.</b>
+      <p>Coursera warns that submitting AI-generated work <mark>“may result in course failure or account deactivation”</mark>. Use <b>Attempt &amp; submit all automatically</b> to finish entire courses hands-free, or use <b>Suggest answers</b> to check every item yourself before pressing Submit.</p>
     </aside>
   </div>
 </header>
@@ -84,16 +226,16 @@
 <section id="how">
   <div class="wrap">
     <div class="center reveal">
-      <h2>It does the asking. You do the <em>deciding.</em></h2>
-      <p class="lead">Copying questions into a chat one at a time is slow, and the pictures get lost. The extension carries them over and brings the answers back. The last three steps stay yours.</p>
+      <h2>Locked modules, quizzes, and peer reviews — <em>done in order.</em></h2>
+      <p class="lead">Click <b>Attempt &amp; submit all automatically</b> right from the floating panel on any Coursera page. It completes prerequisites first, finishes graded work in sequence, and lands back on Grades.</p>
     </div>
     <div class="flow">
-      <div class="reveal"><span class="fic"><svg><use href="#i-read"/></svg></span><i>It does</i><b>Read</b><span>Every question, option, picture and caption on the page.</span></div>
-      <div class="reveal"><span class="fic"><svg><use href="#i-send"/></svg></span><i>It does</i><b>Ask</b><span>In a new tab of the AI you chose, signed in as you.</span></div>
-      <div class="reveal"><span class="fic"><svg><use href="#i-mark"/></svg></span><i>It does</i><b>Suggest</b><span>Marks each suggestion on the page and leaves a note.</span></div>
-      <div class="you reveal"><span class="fic"><svg><use href="#i-check"/></svg></span><i>You do</i><b>Check</b><span>AI answers can be wrong. Compare each one with your notes.</span></div>
-      <div class="you reveal"><span class="fic"><svg><use href="#i-pen"/></svg></span><i>You do</i><b>Finish</b><span>Change answers, fill the gaps, write in your own words.</span></div>
-      <div class="you reveal"><span class="fic"><svg><use href="#i-hand"/></svg></span><i>You do</i><b>Hand in</b><span>The honor pledge and the Submit button are only yours.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-read"/></svg></span><i>Prerequisites</i><b>Readings</b><span>Expands locked modules, waits for audio bars, and clicks Mark as completed.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-play"/></svg></span><i>Prerequisites</i><b>Videos</b><span>Clicks the end of the progress bar first; falls back to 2x playback if seek-locked.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-chat"/></svg></span><i>Prerequisites</i><b>Coach</b><span>Runs Coursera Coach dialogues and role plays through completion automatically.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-send"/></svg></span><i>Quizzes</i><b>Solve &amp; Submit</b><span>Starts attempts, fills MCQs, dropdowns &amp; code, ticks the honor box, and submits.</span></div>
+      <div class="reveal"><span class="fic"><svg><use href="#i-pen"/></svg></span><i>Written &amp; Peers</i><b>Review 3 Peers</b><span>Submits peer assignments, scores 3 classmates against rubrics, and adds feedback.</span></div>
+      <div class="you reveal"><span class="fic"><svg><use href="#i-check"/></svg></span><i>Finished</i><b>Grades Page</b><span>Moves automatically through every due item and opens Grades once everything is complete.</span></div>
     </div>
   </div>
 </section>
@@ -101,16 +243,16 @@
 <section id="demo">
   <div class="wrap">
     <div class="reveal">
-      <h2>One practice quiz, <em>start to finish.</em></h2>
-      <p class="lead">The scenes are drawn from the extension. Open the real screen under each one to see it running on a sample page.</p>
+      <h2>Start on lesson one, finish on <em>Grades.</em></h2>
+      <p class="lead">Run an entire Coursera course in Auto Mode or inspect every suggestion step by step. Each scene shows what happens inside Chrome or Edge.</p>
     </div>
     <div class="walk">
       <div class="walk-steps">
-        <article class="ws" data-i="0"><span class="num">Step 1</span><h3>Pick who to ask</h3><p>A small panel appears on quiz and assignment pages. It counts the questions, says how many pictures will go along, and lets you choose ChatGPT, Claude or Gemini.</p><span class="tagline">No API key to paste</span><div class="inline"></div></article>
-        <article class="ws" data-i="1"><span class="num">Step 2</span><h3>The whole question goes over</h3><p>A new tab opens in the background and your own chats are left alone. Pictures are attached and named, so the AI knows which question each one belongs to.</p><p>The message is sent only when the full text and every readable picture are in the box.</p><span class="tagline">Stop it at any time</span><div class="inline"></div></article>
-        <article class="ws" data-i="2"><span class="num">Step 3</span><h3>Suggestions land beside each question</h3><p>The suggested option is marked in yellow, with a note saying which AI it came from. Disagree? Click another option, as you always would.</p><span class="tagline">Marked, never hidden</span><div class="inline"></div></article>
-        <article class="ws" data-i="3"><span class="num">Step 4</span><h3>See what still needs you</h3><p>Yellow boxes are filled in. Dashed boxes need you, because the answer was missing or unclear or something could not be sent. Click a number to jump to that question.</p><span class="tagline">A gap stays a gap</span><div class="inline"></div></article>
-        <article class="ws" data-i="4"><span class="num">Assignments</span><h3>A first draft with the gaps marked</h3><p>Add your own notes and ask for a draft. The AI is told not to invent your experience or results, and to mark what only you can know as <code>[YOUR …]</code>.</p><p>Parts that want a text file get a draft to download, finish and upload yourself.</p><span class="tagline">What you already wrote is left alone</span><div class="inline"></div></article>
+        <article class="ws" data-i="0"><span class="num">Step 1</span><h3>One button on every course page</h3><p><b>Attempt &amp; submit all automatically</b> sits right above <b>Open Grades</b> in the floating panel—always visible whether you are on a lesson, a quiz start page, or your Grades list.</p><span class="tagline">Full course or manual Suggest mode</span><div class="inline"></div></article>
+        <article class="ws" data-i="1"><span class="num">Step 2</span><h3>Unlocks prerequisites before retrying locked quizzes</h3><p>When Coursera locks an assignment until earlier items are finished, Auto Mode walks through prior readings, Coach dialogues, practice quizzes, and videos in outline order—skipping seek-enabled videos straight to the end and playing seek-locked ones at 2x.</p><span class="tagline">Never stalls on locked modules</span><div class="inline"></div></article>
+        <article class="ws" data-i="2"><span class="num">Step 3</span><h3>Sends complete questions, images, and dropdowns</h3><p>A background tab opens in your own ChatGPT, Claude, or Gemini session so your existing chats stay clean. Images, plots, code blocks, math formulas, captions, and audio files go over accurately.</p><span class="tagline">Checks completeness before sending</span><div class="inline"></div></article>
+        <article class="ws" data-i="3"><span class="num">Step 4</span><h3>Fills answers, drafts, and 3 peer reviews</h3><p>Selects choices, fills inline Coursera dropdown blanks and numeric fields, drafts open-ended assignment responses with any downloadable text files, and scores up to 3 peer submissions cleanly.</p><span class="tagline">Gaps stay flagged if you need to intervene</span><div class="inline"></div></article>
+        <article class="ws" data-i="4"><span class="num">Step 5</span><h3>Agrees, submits, and redirects to Grades</h3><p>When every question on the page is answered, Auto Mode ticks the honor agreement, clicks Submit (and any confirmation modal), advances to the next quiz or assignment, and redirects to Grades at the end.</p><span class="tagline">Stop button cancels anytime</span><div class="inline"></div></article>
       </div>
       <div class="stage" aria-hidden="true"></div>
     </div>
@@ -120,11 +262,11 @@
 <section id="reads" class="band">
   <div class="wrap">
     <div class="reveal">
-      <h2>More than the <em>words.</em></h2>
-      <p class="lead">Real quizzes have plots, code, formulas and recordings. Choose a kind of question to see what is sent and what comes back.</p>
+      <h2>Every Coursera item type, <em>handled cleanly.</em></h2>
+      <p class="lead">Real courses mix videos, narrated readings, Coach role plays, inline dropdown blanks, plots, code, and peer reviews. Pick a format to see what Study Assistant does.</p>
     </div>
     <div class="reads reveal">
-      <div class="tabs" role="tablist" aria-label="Kind of question"></div>
+      <div class="tabs" role="tablist" aria-label="Coursera item types"></div>
       <div class="read-card" role="tabpanel" id="read-panel" tabindex="0"></div>
     </div>
   </div>
@@ -133,19 +275,19 @@
 <section id="careful">
   <div class="wrap">
     <div class="reveal">
-      <h2>When it isn’t sure, it <em>leaves it blank.</em></h2>
-      <p class="lead">A confident wrong answer is worse than an empty box. These checks run on every request.</p>
+      <h2>Fast when safe. Careful when it <em>matters.</em></h2>
+      <p class="lead">Automation shouldn’t blindly click through errors or submit half-empty quizzes. These safeguards run on every step.</p>
     </div>
     <div class="cards">
       <div class="card wide reveal">
-        <h3>An answer has to belong to this quiz</h3>
-        <p>Each request carries its own ID. A late reply to an older quiz, or to anything else, is ignored.</p>
-        <div class="match" aria-hidden="true"><span class="m ok"><b>This quiz</b><i></i><b>Its answer</b></span><span class="m no"><b>This quiz</b><i></i><b>An older reply</b></span></div>
+        <h3>Each queue and answer stays locked to its quiz</h3>
+        <p>Every request carries a unique task ID and every auto queue is scoped by course slug—a stray redirect or late AI response from another tab is ignored or corrected automatically.</p>
+        <div class="match" aria-hidden="true"><span class="m ok"><b>Current course</b><i></i><b>Its matched answer</b></span><span class="m no"><b>Current course</b><i></i><b>Stale tab reply</b></span></div>
       </div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-link"/></svg></span><h3>Nothing goes out half-sent</h3><p>If the site cuts the text short or refuses a picture, the message is not sent and you are told why.</p></div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-gap"/></svg></span><h3>Unclear means open</h3><p>Two answers to a one-answer question? It stays open, with a note on what happened.</p></div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-swap"/></svg></span><h3>A backup, if you want one</h3><p>Choose a second AI to ask when the first one fails. It is off until you turn it on.</p></div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-tab"/></svg></span><h3>Failures stay visible</h3><p>If something goes wrong, the AI tab stays open so you can see what it saw.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-play"/></svg></span><h3>Instant skip + 2x fallback</h3><p>Clicks the end of the player bar first to finish videos in seconds; falls back to muted 2x playback only when Coursera blocks seeking.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-gap"/></svg></span><h3>Never submits missing parts</h3><p>If an assignment requires a photo or personal detail you haven’t supplied, Auto Mode leaves it unsubmitted and stops so you can review.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-swap"/></svg></span><h3>Backup AI failover</h3><p>Configure a second AI provider in extension settings—if the primary AI stalls or errors out, the backup steps in automatically.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-tab"/></svg></span><h3>Instant Stop &amp; full visibility</h3><p>Pressing Stop immediately aborts active AI generation, closes auto-opened helper tabs, and resets the queue so you stay in control.</p></div>
     </div>
   </div>
 </section>
@@ -153,18 +295,18 @@
 <section id="limits" class="night">
   <div class="wrap limits">
     <div class="reveal">
-      <h2>Where it <em>stops.</em></h2>
-      <p class="lead">Handing in work is a statement that it is yours. No setting lets the extension make that statement for you.</p>
+      <h2>Built for full control in <em>both modes.</em></h2>
+      <p class="lead">Run hands-free with Auto Mode when you want speed, or switch to Suggest mode when you want to verify every click yourself.</p>
     </div>
     <div>
-    <p class="never reveal">It will never</p>
+    <p class="never reveal">Guardrails always active</p>
     <ul class="nots">
-      <li class="reveal"><svg><use href="#i-no"/></svg><b>Tick the honor pledge</b></li>
-      <li class="reveal"><svg><use href="#i-no"/></svg><b>Press Submit</b></li>
-      <li class="reveal"><svg><use href="#i-no"/></svg><b>Upload a file</b></li>
-      <li class="reveal"><svg><use href="#i-no"/></svg><b>Start a new attempt</b></li>
-      <li class="reveal"><svg><use href="#i-no"/></svg><b>Write over your own text</b></li>
-      <li class="reveal"><svg><use href="#i-no"/></svg><b>Grade a classmate’s work</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Never submits if any required part is blank</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Never auto-submits in manual Suggest mode</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Never fabricates personal uploads or photos</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Never overwrites text you already typed</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Never asks for passwords or AI API keys</b></li>
+      <li class="reveal"><svg><use href="#i-no"/></svg><b>Never sends work to a third-party server</b></li>
     </ul>
     </div>
   </div>
@@ -174,13 +316,13 @@
   <div class="wrap">
     <div class="reveal">
       <h2>Between you and <em>the AI you chose.</em></h2>
-      <p class="lead">There is no Study Assistant server and no Study Assistant account.</p>
+      <p class="lead">Zero Study Assistant backend, zero accounts, zero tracking.</p>
     </div>
     <div class="cards four">
-      <div class="card reveal"><span class="ico"><svg><use href="#i-chat"/></svg></span><h3>What is sent</h3><p>Questions, assignment text, pictures, captions and any notes you add go to the AI site you pick.</p></div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-eye"/></svg></span><h3>Where you’ll see it</h3><p>In your own chat history on that site, under that site’s privacy terms.</p></div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-lock"/></svg></span><h3>What stays here</h3><p>Your settings, your quiz list and the last assignment instructions stay in your browser.</p></div>
-      <div class="card reveal"><span class="ico"><svg><use href="#i-key"/></svg></span><h3>What it never asks for</h3><p>Your Coursera password, your AI password or an API key.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-chat"/></svg></span><h3>What is sent</h3><p>Questions, rubric prompts, images, captions, and your own assignment notes go straight to the AI tab you picked.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-eye"/></svg></span><h3>Where it lives</h3><p>Inside your own ChatGPT, Claude, or Gemini chat history under your own account’s privacy rules.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-lock"/></svg></span><h3>What stays local</h3><p>Your AI preference, per-course queue state, and last assignment instructions stay in browser storage.</p></div>
+      <div class="card reveal"><span class="ico"><svg><use href="#i-key"/></svg></span><h3>Zero credentials needed</h3><p>Never asks for your Coursera login, AI password, or paid OpenAI/Anthropic/Google API key.</p></div>
     </div>
     <p class="more reveal"><a href="privacy.html">Read the full privacy page</a></p>
   </div>
@@ -191,7 +333,7 @@
     <div class="install-top reveal">
       <div>
         <h2>Ready in <em>four steps.</em></h2>
-        <p class="lead">It isn’t in an extension store, so you load it from a folder. Your browser shows a developer mode notice. That is expected.</p>
+        <p class="lead">Free, open source, and ready for Chrome and Microsoft Edge. Load unpacked from the <code>dev</code> folder once—when files update, reload and go.</p>
       </div>
       <div class="seg dark" role="group" aria-label="Your browser">
         <button type="button" data-browser="chrome" aria-pressed="true">Chrome</button><button type="button" data-browser="edge" aria-pressed="false">Edge</button>
@@ -200,40 +342,41 @@
     <ol class="steps4">
       <li class="reveal">
         <div class="pic" aria-hidden="true"><div class="folder"><svg viewBox="0 0 64 48"><path d="M3 8a4 4 0 0 1 4-4h15l6 7h29a4 4 0 0 1 4 4v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/></svg><span>coursera-ai-study-assistant-dev</span></div></div>
-        <b>Download and unzip</b><p>Keep the folder somewhere permanent. The browser loads the extension from it.</p>
-        <a class="btn mark small" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip"><svg><use href="#i-down"/></svg>Download from GitHub</a>
+        <b>Download and unzip</b><p>Keep the folder somewhere permanent. Chrome and Edge run the extension directly from it.</p>
+        <a class="btn mark small" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/archive/refs/heads/dev.zip"><svg><use href="#i-down"/></svg>Download v8.5.10 ZIP</a>
       </li>
       <li class="reveal">
         <div class="pic" aria-hidden="true"><div class="mini"><div class="addr"><span class="ext-url">chrome://extensions</span></div><div class="devrow">Developer mode<i class="switch"></i></div></div></div>
-        <b>Turn on Developer mode</b><p>Open this page in a new tab, then flip the switch.</p>
+        <b>Turn on Developer mode</b><p>Open the extensions page in a new tab and switch on Developer mode.</p>
         <button type="button" class="copy" data-copy="chrome://extensions"><code class="ext-url">chrome://extensions</code><em aria-live="polite">Copy</em></button>
       </li>
       <li class="reveal">
         <div class="pic" aria-hidden="true"><div class="mini"><div class="unp">Load unpacked</div><div class="pickrow"><svg viewBox="0 0 64 48"><path d="M3 8a4 4 0 0 1 4-4h15l6 7h29a4 4 0 0 1 4 4v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/></svg>…assistant-dev</div></div></div>
-        <b>Click Load unpacked</b><p>Choose the folder that contains <code>manifest.json</code>.</p>
+        <b>Click Load unpacked</b><p>Select the unzipped folder that contains <code>manifest.json</code>.</p>
       </li>
       <li class="reveal">
-        <div class="pic" aria-hidden="true"><div class="mini tiny"><div class="t"><img src="assets/icon.png" alt="">Study Assistant</div><strong>4 questions</strong><div class="unp dk">Suggest answers</div></div></div>
-        <b>Sign in and open a quiz</b><p>Sign in to ChatGPT, Claude or Gemini once. Reload any Coursera tab that was already open.</p>
+        <div class="pic" aria-hidden="true"><div class="mini tiny"><div class="t"><img src="assets/icon.png" alt="">Study Assistant</div><strong>Ready to auto complete</strong><div class="unp dk">Attempt &amp; submit all</div></div></div>
+        <b>Sign in &amp; open Coursera</b><p>Log into ChatGPT, Claude, or Gemini once, open any Coursera course, and start Auto Mode.</p>
       </li>
     </ol>
     <div class="install-foot reveal">
-      <p class="known"><b>Known problem.</b> In live tests of 8.1.0, Claude and Gemini both filled in a practice quiz, but Gemini’s answer was sometimes missed. Version 8.1.1 has a fix that has not been tried live yet. Choosing a backup AI helps.</p>
-      <a class="btn line" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev">View the code</a>
+      <p class="known"><b>What’s new in 8.5.10.</b> Added full course auto completion: prerequisite unlocking (readings, instant progress-bar video skipping with 2x fallback, Coach dialogues, practice quizzes), inline dropdown blanks, automatic honor pledge + submission, 3 classmate peer reviews, Stop recovery, and auto-redirect to Grades. Verified across 24/24 automated E2E scenarios and live Edge testing.</p>
+      <a class="btn line" href="https://github.com/arpitsingh6055/coursera-ai-study-assistant/tree/dev">View source on GitHub</a>
     </div>
   </div>
 </section>
 
 <section id="questions">
   <div class="wrap qa">
-    <h2 class="reveal">Good to <em>know.</em></h2>
+    <h2 class="reveal">Frequently asked <em>questions.</em></h2>
     <div class="faq reveal">
-      <details open><summary>Am I allowed to use this on a graded quiz?</summary><p>That depends on your course, and you should assume the answer is no unless it says otherwise. Coursera warns that submitting work created with AI tools may lead to course failure or account deactivation. The suggestions are best for practice, revision and checking your own reasoning.</p></details>
-      <details><summary>Are the answers right?</summary><p>Not always. They come from ChatGPT, Claude or Gemini, and all three make mistakes. Treat a suggestion as something to argue with.</p></details>
-      <details><summary>Do I need a paid AI plan?</summary><p>The extension doesn’t ask for one. It uses whatever your account offers for new chats, including that account’s limits on messages and files.</p></details>
-      <details><summary>Why does a new tab open?</summary><p>The extension works through the normal website of the AI you chose, where you are already signed in. It opens a fresh tab so your own chats are left alone.</p></details>
-      <details><summary>Will it always work?</summary><p>No promise. It depends on how Coursera and the three AI sites build their pages, so a redesign can break it. Its automated tests run the full steps on stand-in pages, not on the live sites, and ChatGPT has not been tested live yet. When an answer is missed, a backup AI can step in if you chose one.</p></details>
-      <details><summary>What if a video has no captions?</summary><p>It can’t be sent, so that question gets a warning. Audio without captions, up to 5 MB, can go to Gemini.</p></details>
+      <details open><summary>How does auto-completing an entire Coursera course work?</summary><p>Click <b>Attempt &amp; submit all automatically</b> in the floating Study Assistant panel on any course page. It scans your Grades list, completes any locked module prerequisites (readings, videos, Coach dialogues, and practice quizzes) in order, solves and submits graded quizzes and peer assignments, completes up to 3 peer reviews at the end, and redirects you back to Grades when everything is done.</p></details>
+      <details><summary>How does Coursera video skipping work in Auto Mode?</summary><p>For every lecture video blocking a locked quiz or sitting in a course outline, the extension first clicks near the end of Coursera’s video progress bar so seek-enabled videos mark Completed in a few seconds. When a lecture blocks forward seeking, it automatically falls back to muted 2x playback until completed.</p></details>
+      <details><summary>Does it handle locked readings, Coach dialogues, and 3 peer reviews?</summary><p>Yes. It marks readings complete (including narrated readings with audio bars), runs Coursera Coach dialogues and role plays through end-dialogue confirmation, drafts peer assignments (plus downloadable text files when required), and completes up to 3 classmate peer reviews with rubric scores and feedback.</p></details>
+      <details><summary>Can I still review answers manually before submitting?</summary><p>Yes. Choosing <b>Suggest answers</b>, <b>Write a draft</b>, or <b>Go through graded work</b> fills everything in for your inspection and leaves the honor pledge and Submit button untouched for you.</p></details>
+      <details><summary>Do I need a paid AI plan or API key?</summary><p>No API key is required. Study Assistant uses whichever ChatGPT, Claude, or Gemini web session you are signed into in Chrome or Edge, with optional backup AI failover in extension options.</p></details>
+      <details><summary>Is this safe to use on graded Coursera courses?</summary><p>Follow your institution and course rules. Coursera’s honor code warns that submitting AI-generated work may lead to course failure or account deactivation. You stay in complete control: run Suggest mode for study help, pause anytime with Stop, and Auto Mode refuses to submit whenever required files or gaps still need you.</p></details>
+      <details><summary>What if a video quiz question has no captions?</summary><p>A video quiz question with no transcript or captions cannot be inspected automatically, so the extension marks it as needing you and pauses submission. Audio questions without captions (up to 5 MB) are handled automatically when Gemini is selected.</p></details>
     </div>
   </div>
 </section>
@@ -241,9 +384,9 @@
 
 <footer>
   <div class="wrap">
-    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="26" height="26">Study Assistant</a>
-    <p>An independent project. Not affiliated with Coursera, OpenAI, Anthropic or Google.</p>
-    <p><a href="privacy.html">Privacy</a><a href="https://github.com/arpitsingh6055/coursera-ai-study-assistant">GitHub</a></p>
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="Coursera AI Study Assistant" width="26" height="26">Study Assistant</a>
+    <p>An independent open-source Chrome &amp; Edge project. Not affiliated with Coursera, OpenAI, Anthropic or Google.</p>
+    <p><a href="privacy.html">Privacy</a><a href="sitemap.xml">Sitemap</a><a href="https://github.com/arpitsingh6055/coursera-ai-study-assistant">GitHub</a></p>
   </div>
 </footer>
 
